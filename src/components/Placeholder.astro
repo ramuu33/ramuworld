@@ -1,0 +1,8 @@
+---
+interface Props { text?: string; }
+const { text = 'ここに中身が入ります' } = Astro.props;
+---
+<div class="ph mono">{text}</div>
+<style>
+  .ph { border: 1px dashed var(--line); border-radius: 16px; padding: 48px 24px; text-align: center; font-size: 11px; color: var(--sub); }
+</style>

@@ -1,0 +1,49 @@
+---
+// 作品カード：ガラスの枠のスクリーンショット ＋ 文字。flip で左右を入れかえる（左右交互）
+import GlassFrame from './GlassFrame.astro';
+import { ym } from '../lib/format';
+import type { CollectionEntry } from 'astro:content';
+interface Props { item: CollectionEntry<'lab'>; flip?: boolean; center?: boolean; }
+const { item, flip = false, center = false } = Astro.props;
+const d = item.data;
+---
+<a class:list={['pc', { flip, center }]} href={`/portfolio/${item.id}/`}>
+  <GlassFrame class="shot" radius={28} pad={14}>
+    <div class="ph mono">SCREENSHOT</div>
+  </GlassFrame>
+  <div class="txt">
+    <p class="kind mono">{d.kind}{d.event && ` — ${d.event}`}</p>
+    <h3>{d.title}</h3>
+    <p class="sum">{d.summary}</p>
+    <p class="meta mono">{ym(d.date)}{d.role && ` ・ ${d.role}`}</p>
+    <div class="tags">{d.tags.map((t) => <span class="tag">{t}</span>)}</div>
+  </div>
+</a>
+
+<style>
+  .pc { display: grid; grid-template-columns: 1.35fr 1fr; gap: 56px; align-items: center; }
+  .pc.flip .shot { order: 2; }
+  .ph {
+    aspect-ratio: 16 / 10; display: grid; place-items: center; font-size: 10px; color: var(--sub);
+    background: linear-gradient(135deg, rgba(220, 232, 240, 0.35), rgba(243, 248, 251, 0.18) 50%, rgba(213, 230, 238, 0.35));   /* 少し透かして、後ろの水のゆらぎを見せる */
+  }
+  :global([data-theme='dark']) .ph { background: linear-gradient(135deg, rgba(60, 150, 170, 0.10), rgba(8, 40, 55, 0.16) 50%, rgba(50, 130, 150, 0.10)); }
+  .kind { margin: 0; font-size: 12px; letter-spacing: 0.12em; color: var(--accent); }
+  h3 { margin: 12px 0 0; font: 400 32px/1.25 var(--font-sans); letter-spacing: 0.02em; }
+  .sum { margin: 14px 0 0; font-size: 15px; color: var(--sub); }
+  .meta { margin: 18px 0 0; font-size: 12px; color: var(--sub); }
+  .tags { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .pc :global(.glass) { transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s; }
+  .pc:hover :global(.glass) { transform: translateY(-4px); }
+  .pc :global(.glass) { will-change: auto; }
+  /* まん中にそろえる形：写真の下に文字 */
+  /* 写真と文字が、画面ひとつに収まる大きさ */
+  .pc.center { grid-template-columns: 1fr; gap: 26px; width: min(760px, 100%, calc(36svh * 1.6 + 28px)); text-align: center; }
+  .pc.center .shot { width: 100%; }
+  .pc.center .tags { justify-content: center; }
+  @media (max-width: 760px) {
+    .pc { grid-template-columns: 1fr; gap: 22px; }
+    .pc.flip .shot { order: 0; }
+    h3 { font-size: 24px; }
+  }
+</style>

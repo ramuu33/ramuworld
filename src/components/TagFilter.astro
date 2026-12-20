@@ -1,0 +1,38 @@
+---
+// タグで絞りこむボタン。押すと、data-tags を持つものだけ表示する（target の中を探す）
+interface Props { tags: string[]; target: string; compact?: boolean; id?: string; }
+const { tags, target, compact = false, id } = Astro.props;
+---
+<div class:list={["tf", { compact }]} id={id} data-target={target} role="group" aria-label="タグで絞りこむ">
+  <button type="button" class="t mono on" data-tag="">ALL</button>
+  {tags.map((t) => <button type="button" class="t mono" data-tag={t}>{t}</button>)}
+</div>
+<script>
+  function setup() {
+    document.querySelectorAll<HTMLElement>('.tf').forEach((tf) => {
+      if (tf.dataset.ready) return; tf.dataset.ready = '1';
+      tf.addEventListener('click', (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-tag]'); if (!b) return;
+        tf.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+        const tag = b.dataset.tag || '';
+        const box = document.querySelector(tf.dataset.target!);
+        box?.querySelectorAll<HTMLElement>('[data-tags]').forEach((el) => {
+          const show = !tag || (el.dataset.tags || '').split('|').includes(tag);
+          el.hidden = !show;
+        });
+        box?.dispatchEvent(new CustomEvent('filter', { detail: tag }));
+      });
+    });
+  }
+  document.addEventListener('astro:page-load', setup); setup();
+</script>
+<style>
+  .tf { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 auto 48px; }
+  .t { all: unset; cursor: pointer; font-size: 12px; letter-spacing: 0.08em; color: var(--sub); padding: 5px 14px; border-radius: 999px; border: 1px solid var(--line); transition: color 0.2s, background 0.2s, border-color 0.2s; }
+  .t:hover { color: var(--ink); }
+  .t.on { color: var(--wall-top); background: var(--ink); border-color: var(--ink); }
+  .compact { margin: 0; justify-content: flex-end; }
+  .compact .t { font-size: 11px; padding: 4px 12px; }
+  .tf[hidden] { display: none; }
+  .t:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>

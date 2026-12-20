@@ -1,0 +1,70 @@
+---
+import Base from '../../layouts/Base.astro';
+import BackLink from '../../components/BackLink.astro';
+import Reveal from '../../components/Reveal.astro';
+import { getCollection, render } from 'astro:content';
+import { ymd } from '../../lib/format';
+export async function getStaticPaths() {
+  const books = await getCollection('shelf');
+  return books.map((b) => ({ params: { id: b.id }, props: { book: b } }));
+}
+const { book } = Astro.props;
+const d = book.data;
+const { Content } = await render(book);
+const stars = d.rating != null ? '★'.repeat(d.rating) + '☆'.repeat(5 - d.rating) : null;
+---
+<Base title={d.title}>
+  <article class="bk">
+    <div data-reveal><BackLink href="/shelf/" label="shelf" sound="book-close" /></div>
+    <p class="crumb mono" data-reveal>{d.status === 'read' ? 'よんだ' : '積読タワー'}</p>
+    <div class="top" data-reveal style="--delay:.1s">
+      <div class="cover">
+        {d.cover
+          ? <img class="img" src={d.cover} alt={`${d.title} の表紙`} />
+          : <div class="pic" style={`--c:${d.spine}`}><span>{d.title}</span></div>}
+      </div>
+      <div class="info">
+        <h1>{d.title}</h1>
+        <p class="author">{d.author}</p>
+        {stars && <p class="stars" aria-label={`${d.rating} / 5`}>{stars}</p>}
+        <dl class="meta mono">
+          {d.finished && <><dt>FINISHED</dt><dd>{ymd(d.finished)}</dd></>}
+          {d.pages && <><dt>PAGES</dt><dd>{d.pages}</dd></>}
+        </dl>
+        <div class="tags">{d.tags.map((t) => <span class="tag">{t}</span>)}</div>
+      </div>
+    </div>
+    {d.summary && (
+      <section class="sum" data-reveal>
+        <p class="lbl mono">ABOUT THIS BOOK</p>
+        <p class="txt">{d.summary}</p>
+      </section>
+    )}
+    <div class="body" data-reveal style="--delay:.2s"><Content /></div>
+    {d.quote && <blockquote class="quote" data-reveal>「{d.quote}」</blockquote>}
+  </article>
+  <Reveal />
+</Base>
+<style>
+  .bk { width: min(860px, 100% - var(--gutter) * 2); margin: 0 auto; padding: 110px 0 40px; }
+  .crumb { margin: 0 0 40px; text-align: center; font-size: 12px; color: var(--sub); }
+  .crumb a:hover { color: var(--ink); }
+  .top { display: grid; grid-template-columns: 260px 1fr; gap: 56px; align-items: center; }
+  .pic { aspect-ratio: 2 / 3; background: linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 80%, #8aa4ba)); display: grid; place-items: center; padding: 16px; text-align: center; color: #3e4a5c; font-size: 14px; letter-spacing: 0.08em; }
+  :global([data-theme='dark']) .pic { background: linear-gradient(160deg, #0f3a48, #071f2a); color: var(--ink); }
+  .cover { border-radius: 4px; overflow: hidden; box-shadow: 0 14px 32px rgba(30, 50, 80, 0.22), 0 2px 6px rgba(30, 50, 80, 0.12); }
+  :global([data-theme='dark']) .cover { box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5); }
+  .img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
+  h1 { margin: 0; font: 400 clamp(26px, 3vw, 34px) / 1.4 var(--font-sans); letter-spacing: 0.04em; }
+  .author { margin: 10px 0 0; color: var(--sub); }
+  .stars { margin: 16px 0 0; letter-spacing: 0.2em; color: var(--accent); }
+  .meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 22px 0 0; font-size: 12px; }
+  .meta dt { color: var(--sub); } .meta dd { margin: 0; }
+  .tags { margin-top: 20px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .sum { margin-top: 64px; }
+  .sum .lbl { margin: 0 0 12px; font-size: 11px; letter-spacing: 0.2em; color: var(--sub); }
+  .sum .txt { margin: 0; font-size: 14px; line-height: 2; color: var(--sub); white-space: pre-line; }
+  .body { margin-top: 64px; font-size: 16px; line-height: 2.1; }
+  .quote { margin: 56px 0 0; text-align: center; font-size: 20px; line-height: 1.9; letter-spacing: 0.06em; }
+  @media (max-width: 760px) { .top { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 32px; } .cover { width: 200px; } .meta { justify-content: center; } .tags { justify-content: center; } }
+</style>

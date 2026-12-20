@@ -1,0 +1,16 @@
+---
+// 作品・記事・本のページの上に置く、一覧へ戻る小さなリンク（「← portfolio」）。
+// 今いる場所は左の列（パソコン）／下のタブ（スマホ）が示すので、画面の左上には何も出さない
+// sound：押したときの音をかえたいとき（本のページなら、本を閉じる音）
+interface Props { href: string; label: string; sound?: string }
+const { href, label, sound } = Astro.props;
+---
+<p class="backlink mono"><a href={href} data-astro-prefetch="hover" data-sound={sound}><span aria-hidden="true">←</span> {label}</a></p>
+
+<style>
+  .backlink { margin: 0 0 22px; font-size: 12px; letter-spacing: 0.14em; }
+  a { display: inline-flex; gap: 8px; align-items: center; color: var(--sub); transition: color 0.2s; }
+  a span { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  a:hover { color: var(--ink); }
+  a:hover span { transform: translateX(-3px); }
+</style>

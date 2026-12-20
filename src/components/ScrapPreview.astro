@@ -1,0 +1,104 @@
+---
+// PHOTOS のちら見せ：写真の帯が、横にゆっくり流れ続ける
+//  - 1枚ずつ、水に浮いているように少し上下に揺らぐ
+//  - カーソルを乗せると流れが止まり、その写真が水面のように波打つ
+//  - 写真だけ（文字は載せない）。中身はあとで src/content/photos に書く。いまは仮の色の写真
+const photos = [
+  { a: '#cfe0ea', b: '#f2f6f9', c: '#b7cfdc', r: '4 / 5' },
+  { a: '#e6eef3', b: '#c9dbe5', c: '#f4f7f9', r: '1 / 1' },
+  { a: '#d7e4ec', b: '#eef3f6', c: '#c2d6e1', r: '3 / 2' },
+  { a: '#eaf1f5', b: '#d3e2ea', c: '#f6f9fb', r: '4 / 5' },
+  { a: '#dbe8ef', b: '#f1f5f8', c: '#bfd4df', r: '3 / 4' },
+  { a: '#e3ecf2', b: '#cddde7', c: '#f5f8fa', r: '3 / 2' },
+  { a: '#d2e2eb', b: '#eef4f7', c: '#c6d9e3', r: '1 / 1' },
+];
+import { getCollection } from 'astro:content';
+const real = (await getCollection('photos')).slice(0, 10);
+const loop = [...photos, ...photos]; // 2周ぶん並べて、つなぎ目なく流す
+const realLoop = [...real, ...real];
+---
+<div class="strip" aria-label="写真">
+  <div class="track">
+    {real.length
+      ? realLoop.map((p, i) => (
+          <figure class="ph" data-glass aria-hidden={i >= real.length ? 'true' : undefined} style={`--d:${(i * 1.37) % 6}s;--r:auto`}>
+            <div class="img"><img class="pic real" src={p.data.image} alt={i >= real.length ? '' : p.data.title} loading="lazy" decoding="async" /></div>
+          </figure>
+        ))
+      : loop.map((p, i) => (
+          <figure class="ph" data-glass aria-hidden={i >= photos.length ? 'true' : undefined} style={`--d:${(i * 1.37) % 6}s;--r:${p.r}`}>
+            <div class="img" style={`--a:${p.a};--b:${p.b};--c:${p.c}`}><div class="pic"></div></div>
+          </figure>
+        ))}
+  </div>
+</div>
+
+<!-- 写真の質感（粒子）と、水面のゆらぎ -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" /><feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.35 0" /></filter>
+  <filter id="ripple" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence id="ripple-noise" type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="2" seed="4" result="n" />
+    <feDisplacementMap id="ripple-map" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+</svg>
+
+<script>
+  // カーソルを乗せた写真だけ、水面のように波打たせる（ゆらぎを少しずつ動かす）
+  const noise = document.getElementById('ripple-noise');
+  const map = document.getElementById('ripple-map');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (noise && map && !reduce) {
+    let raf = 0, amt = 0, target = 0;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      amt += (target - amt) * 0.025;
+      const t = (now - t0) / 1000;
+      noise.setAttribute('baseFrequency', `${(0.012 + 0.003 * Math.sin(t * 0.35)).toFixed(4)} ${(0.03 + 0.008 * Math.sin(t * 0.25 + 1)).toFixed(4)}`);
+      map.setAttribute('scale', amt.toFixed(1));
+      raf = Math.abs(target - amt) > 0.05 || target > 0 ? requestAnimationFrame(step) : 0;
+    };
+    const go = () => { if (!raf) raf = requestAnimationFrame(step); };
+    document.querySelectorAll<HTMLElement>('.strip .ph').forEach((ph) => {
+      ph.addEventListener('pointerenter', () => { ph.classList.add('wave'); target = 18; go(); });
+      ph.addEventListener('pointerleave', () => { target = 0; go(); setTimeout(() => { if (target === 0) ph.classList.remove('wave'); }, 700); });
+    });
+  }
+</script>
+
+<style>
+  /* 帯：画面の端から端まで。端はふわっと消える */
+  .strip {
+    width: 100vw; margin-left: calc(50% - 50vw); overflow: hidden; padding: 40px 0 60px;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  .track { display: flex; align-items: center; gap: 36px; width: max-content; animation: flow 110s linear infinite; }
+  .strip:hover .track { animation-play-state: paused; }
+  @keyframes flow { to { transform: translateX(calc(-50% - 18px)); } }
+
+  .ph { margin: 0; border-radius: 4px; height: 300px; aspect-ratio: var(--r); animation: bob 8s ease-in-out infinite; animation-delay: calc(-1 * var(--d)); }
+  /* 水に浮いているように、少し上下に揺らぐ */
+  @keyframes bob { 0%, 100% { transform: translateY(-7px) rotate(-0.4deg); } 50% { transform: translateY(7px) rotate(0.4deg); } }
+
+  .img {
+    position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 4px;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 20px 40px rgba(40, 70, 100, 0.13), 0 4px 10px rgba(40, 70, 100, 0.07);
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* 写真の中身。少し大きめにして、波打ってもふちにすき間が出ないように */
+  .pic { position: absolute; inset: -14px; background: radial-gradient(120% 90% at 30% 20%, var(--b), transparent 60%), linear-gradient(160deg, var(--a), var(--c)); }
+  .pic.real { position: static; display: block; height: 300px; width: auto; inset: auto; }
+  .img::before { z-index: 1; content: ''; position: absolute; inset: 0; filter: url(#grain); background: #888; mix-blend-mode: soft-light; opacity: 0.55; }
+  .img::after { z-index: 1; content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 40px rgba(255, 255, 255, 0.45); }
+  .ph:hover .img { transform: scale(1.04); }
+  /* 波打つのは写真の中身だけ */
+  .wave .pic { filter: url(#ripple); }
+
+  :global([data-theme='dark']) .img { box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55); }
+  :global([data-theme='dark']) .pic { background: radial-gradient(120% 90% at 30% 20%, rgba(80, 170, 190, 0.35), transparent 60%), linear-gradient(160deg, #0d3442, #061c26); }
+  :global([data-theme='dark']) .img::before { opacity: 0.25; }
+  :global([data-theme='dark']) .img::after { box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.4); }
+
+  @media (max-width: 760px) { .ph { height: 200px; } .track { gap: 22px; animation-duration: 80s; } }
+  @media (prefers-reduced-motion: reduce) { .track, .ph { animation: none; } }
+</style>

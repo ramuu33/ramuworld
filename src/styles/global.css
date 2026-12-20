@@ -1,0 +1,151 @@
+/* ramuworld の共通の見た目
+   色は「昼の白い部屋」と「夜の紺灰」の2つだけ。時計（clock.ts）が時間に合わせて混ぜる */
+
+:root {
+  /* 壁の色（時計が上書きする）。昼の値が初期値 */
+  --wall-top: #f6f9fc;
+  --wall-bot: #e6edf5;
+
+  /* 文字 */
+  --ink: #3e4a5c;
+  --sub: #546073;      /* 小さな文字：実際の背景（水紋込み）でコントラスト比 4.5 以上（WCAG 2.2 AA） */
+  --accent: #1b687a;   /* 色の文字：同じく 4.5 以上 */
+  --line: rgba(62, 74, 92, 0.14);
+
+  /* ガラス */
+  --glass: rgba(255, 255, 255, 0.55);
+  --glass-line: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 20px 50px rgba(60, 100, 140, 0.1);
+  --bar: rgba(242, 246, 250, 0.55);
+  --bar-line: rgba(255, 255, 255, 0.9);
+
+  /* フォント（FE：英字 Urbanist ＋ 日本語 Zen Kaku Gothic New ＋ 等幅 IBM Plex Mono） */
+  --font-sans: 'Urbanist', 'Zen Kaku Gothic New', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --gutter: clamp(20px, 3.4vw, 48px);
+  --wide: 1180px;
+  --header-h: 0px;   /* 上の帯はなくした（行き先は左はし、スマホは下のドック） */
+  --rail: 120px;     /* パソコンで、左はし（行き先・明かり）のために空けておく幅 */
+
+  /* 大きな文字のふくらみ（左上の光と、右下の影） */
+  --hi: rgba(255, 255, 255, 0.7);
+  --lo: rgba(60, 90, 130, 0.12);
+  /* 浮き彫りの輪郭：形が読めるように、ふちに細い光と影 */
+  --edge-hi: rgba(255, 255, 255, 0.95);
+  --edge-lo: rgba(60, 90, 130, 0.5);
+  --scrim: rgba(238, 243, 248, 0.72);
+  --halo: none;
+  /* 浮き彫りの色：昼も夜も「壁の色を少しだけ光の方へ」 */
+  --relief: var(--wall-top);
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  /* 夜は昼の鏡うつし：同じルールで、色だけ水の青緑 */
+  --ink: #d6e9ee;
+  --sub: #9fc3cf;
+  --accent: #6cc3d6;
+  --line: rgba(150, 205, 220, 0.14);
+  --glass: rgba(120, 200, 220, 0.05);
+  --glass-line: rgba(150, 220, 235, 0.32);
+  --glass-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  --bar: rgba(1, 14, 22, 0.55);
+  --bar-line: rgba(140, 205, 220, 0.12);
+  --hi: rgba(140, 215, 230, 0.14);
+  --lo: rgba(0, 0, 0, 0.6);
+  --edge-hi: rgba(160, 228, 240, 0.40);
+  --edge-lo: rgba(0, 0, 0, 0.85);
+  --scrim: rgba(0, 10, 16, 0.7);
+  /* 夜は文字のまわりに暗いにじみ：光の線の上でも読める */
+  --halo: 0 0 1px rgba(0, 8, 14, 1), 0 0 3px rgba(0, 8, 14, 0.95), 0 0 8px rgba(0, 8, 14, 0.9), 0 0 18px rgba(0, 8, 14, 0.75);
+  --relief: color-mix(in srgb, var(--wall-top) 74%, #8fd4e2);
+  color-scheme: dark;
+}
+
+/* 朝と夕方の入れかわり：小さな文字が背景に溶けないように */
+:root[data-band='mid'] { --sub: #3b4757; --hi: rgba(255, 255, 255, 0.22); --lo: rgba(20, 30, 45, 0.2); }
+:root[data-band='dusk'] { --sub: rgba(236, 241, 246, 0.85); }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+html {
+  /* ページの上はしを引っぱったときに見えるすき間も、ヘッダーと同じ色（壁の上の色）に */
+  background: var(--wall-top);
+  /* 端まで来ても「びよん」と伸びない（上を引っぱってもヘッダーの上にすき間が出ない） */
+  overscroll-behavior-y: none;
+  overflow-x: clip;   /* 背景の大きな文字が横にはみ出しても、画面がずれないように */
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  text-shadow: var(--halo);
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background: linear-gradient(to bottom, var(--wall-top), var(--wall-bot)) fixed;
+  line-height: 1.8;
+  -webkit-font-smoothing: antialiased;
+  transition: color 0.8s;
+}
+img, svg, canvas { display: block; max-width: 100%; }
+main, .ft { position: relative; z-index: 1; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+
+/* よく使う小さな文字 */
+.mono { font-family: var(--font-mono); letter-spacing: 0.16em; }
+.label { font: 12px var(--font-mono); letter-spacing: 0.16em; color: var(--sub); }
+.tag {
+  display: inline-block; font: 11.5px var(--font-mono); letter-spacing: 0.08em; color: var(--sub);
+  border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px;
+}
+
+.wrap { width: min(var(--wide), 100% - var(--gutter) * 2); margin-inline: auto; }
+
+/* 背景の大きな文字（ニューモーフィズムは大きな形にだけ） */
+.giant {
+  position: absolute; z-index: 0; pointer-events: none; user-select: none;
+  font: 800 clamp(140px, 28vw, 420px) / 0.8 'Urbanist', sans-serif; letter-spacing: -0.02em;
+  color: var(--relief);
+  text-shadow: -6px -6px 14px var(--hi), 8px 10px 22px var(--lo);
+}
+
+/* 動きを減らす設定の人には、動きを止める */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* キーボードで操作する人のための目印 */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+/* ===== リキッドグラス：カード型のものに共通 =====
+   data-glass を付けると、縁の光がスクロールで回り、表面の光が横切る。カーソルが近いとその方向が光る（scripts/glass.ts） */
+@property --ang { syntax: '<angle>'; inherits: true; initial-value: 135deg; }
+[data-glass] {
+  --mx: 30%; --my: 20%; --hot: 0;
+  --rim-hi: #ffffff; --rim-lo: rgba(110, 140, 175, 0.35);
+  position: relative; isolation: isolate;
+}
+:root[data-theme='dark'] [data-glass] { --rim-hi: rgba(160, 228, 240, 0.55); --rim-lo: rgba(0, 0, 0, 0.35); }
+[data-glass]::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 3;
+  background: conic-gradient(from var(--ang), var(--rim-lo) 0deg, var(--rim-hi) 40deg, transparent 110deg, var(--rim-lo) 170deg, transparent 200deg, var(--rim-hi) 235deg, transparent 290deg, var(--rim-lo) 340deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: calc(0.75 + 0.25 * var(--hot));
+}
+[data-glass]::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
+  background: radial-gradient(60% 50% at var(--mx) var(--my), rgba(255, 255, 255, calc(0.08 + 0.14 * var(--hot))), transparent 70%);
+  mix-blend-mode: screen;
+}
+:root[data-theme='dark'] [data-glass]::after { background: radial-gradient(60% 50% at var(--mx) var(--my), rgba(150, 225, 240, calc(0.04 + 0.12 * var(--hot))), transparent 70%); }
+
+/* 行き先と明かり（左はし）に中身がかぶらないように、左を空ける（右はしには何も置かない）。スマホでは下のドックのぶん、いちばん下を空ける */
+@media (min-width: 1200px) and (hover: hover) { :root { --rail: 200px; } }
+@media (min-width: 861px) { main { padding-left: var(--rail); padding-right: var(--gutter); } .ft { padding-left: var(--rail) !important; } }
+@media (max-width: 860px) { .ft { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; } }
+
+/* ページを移った直後：見えている中身は、小さく短く出る（reveal.ts が html に data-swap を付ける） */
+html[data-swap] [data-reveal] { transform: translateY(8px); transition-duration: 0.35s, 0.35s; transition-delay: 0s, 0s; }

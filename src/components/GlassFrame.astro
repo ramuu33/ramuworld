@@ -1,0 +1,20 @@
+---
+// ガラスの枠（スクリーンショットや写真を入れる）
+// 角は同心円：内側の角 ＝ 外側の角 − すきま。すきまは四方同じ
+// 光が動く：スクロールで縁の光が回り、表面の光が横切る。カーソルが近いとその方向が光る（src/scripts/glass.ts）
+interface Props { radius?: number; pad?: number; class?: string; }
+const { radius = 28, pad = 14, class: cls } = Astro.props;
+---
+<div class:list={['glass', cls]} style={`--r:${radius}px;--p:${pad}px`} data-glass>
+  <div class="inner"><slot /></div>
+</div>
+
+<style>
+  /* 光の動き（縁・表面）は global.css の [data-glass] で共通 */
+  .glass {
+    padding: var(--p); border-radius: var(--r);
+    background: var(--glass); box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(10px) saturate(1.3); -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  }
+  .inner { position: relative; border-radius: calc(var(--r) - var(--p)); overflow: hidden; }
+</style>

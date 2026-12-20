@@ -1,0 +1,25 @@
+# 道具の更新やセキュリティの穴を、GitHub が自動で知らせてくれる
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    # 出てから 14 日たったものだけ PR にする（pnpm-workspace.yaml の minimumReleaseAge: 20160 分 と同じ）
+    # 早すぎると pnpm install で止まってしまう。セキュリティの更新は待たずに来る
+    # patterns: ["*"] のようなまとめ方は、この待ち日数が効かなくなるので使わない
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: "chore"
+
+  # CI で使っている GitHub Actions も新しく保つ
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: "chore"

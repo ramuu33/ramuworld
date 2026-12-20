@@ -1,0 +1,137 @@
+---
+import Base from '../../layouts/Base.astro';
+import GlassFrame from '../../components/GlassFrame.astro';
+import Reveal from '../../components/Reveal.astro';
+import BackLink from '../../components/BackLink.astro';
+import { getCollection, render } from 'astro:content';
+import { ym } from '../../lib/format';
+export async function getStaticPaths() {
+  // 一覧と同じ並び（作り終えた順、新しいものが先）。いちばん下の「次の作品」に使う
+  const end = (e: { data: { date: Date; finished?: Date } }) => (e.data.finished ?? e.data.date).getTime();
+  const items = (await getCollection('lab', (e) => !e.data.draft)).sort((a, b) => end(b) - end(a));
+  return items.map((it, i) => ({ params: { id: it.id }, props: { item: it, next: items[i + 1] } }));
+}
+const { item, next } = Astro.props;
+const d = item.data;
+const { Content } = await render(item);
+---
+<Base title={d.title}>
+  <article class="pj">
+    <!-- スクロールして上の「← portfolio」が見えなくなったら、画面の上に同じリンクがついてくる（いつでも一覧へ戻れるように） -->
+    <div class="float-back" id="floatback" aria-hidden="true"><a href="/portfolio/" data-astro-prefetch="hover" tabindex="-1"><span>←</span> portfolio</a></div>
+    <header data-reveal>
+      <BackLink href="/portfolio/" label="portfolio" />
+      <p class="crumb mono">{d.kind}</p>
+      <h1>{d.title}</h1>
+      <p class="sum">{d.summary}</p>
+    </header>
+    <div data-reveal style="--delay:.1s"><GlassFrame radius={28} pad={14} class="shotframe">{d.video ? <video class:list={['img', 'vid', { phone: d.imageFit === 'contain' }]} src={d.video} poster={d.image} controls muted autoplay loop playsinline preload="metadata" aria-label={`${d.title} のデモ動画`}></video> : d.image ? <img class:list={['img', d.imageFit]} src={d.image} alt={`${d.title} の画面`} decoding="async" style={d.imageFit === 'contain' ? 'object-fit:contain;object-position:center' : 'object-fit:cover;object-position:top center'} /> : <div class="shot mono">SCREENSHOT</div>}</GlassFrame>{d.imageCaption && <p class="cap">{d.imageCaption}</p>}</div>
+    {d.gallery.map((g) => <figure class="more" data-reveal><GlassFrame radius={28} pad={14} class="shotframe"><img class="img cover" src={g.src} alt={g.caption ?? `${d.title} の画面`} loading="lazy" decoding="async" style="object-fit:contain;aspect-ratio:16/9" /></GlassFrame>{g.caption && <figcaption class="cap">{g.caption}</figcaption>}</figure>)}
+    <!-- 30秒でわかるまとめ：担当・役割・期間・人数・成果・イベント・リンク（書いてあるものだけ出す） -->
+    <section class="brief" data-glass data-reveal aria-label="まとめ">
+      {d.mine && <p class="mine">{d.mine}</p>}
+      <dl class="facts">
+        {d.role && <div><dt>役割</dt><dd>{d.role}</dd></div>}
+        {d.period && <div><dt>期間</dt><dd>{d.period}</dd></div>}
+        {d.team && <div><dt>人数</dt><dd>{d.team}</dd></div>}
+        {d.result && <div><dt>成果</dt><dd class="res">{d.result}</dd></div>}
+        {d.event && <div><dt>イベント</dt><dd>{d.event}</dd></div>}
+        <div><dt>時期</dt><dd>{ym(d.date)}</dd></div>
+      </dl>
+      {(d.url || d.repo) && <p class="links mono">{d.url && <a href={d.url} rel="noopener">見てみる ↗</a>}{d.repo && <a href={d.repo} rel="noopener">GitHub{d.repoPrivate && <span class="priv">（非公開）</span>} ↗</a>}</p>}
+    </section>
+    <div class="body" data-reveal><Content /></div>
+    <!-- 読み終えたところから：次の作品へ（一覧へ戻るのは、左の列と、ついてくるリンクにまかせる）。いちばん古い作品で次がないときだけ、一覧へ -->
+    <nav class="pager" id="pager" aria-label="次の作品">
+      {next ? (
+        <a class="nx" href={`/portfolio/${next.id}/`} data-astro-prefetch="hover" data-hover-sound>
+          {next.data.image && <span class="th"><img src={next.data.image} alt="" loading="lazy" decoding="async" style={next.data.imageFit === 'contain' ? 'object-fit:contain' : 'object-fit:cover;object-position:top center'} /></span>}
+          <span class="tx"><span class="lb mono">次の作品 →</span><span class="tt">{next.data.title}</span><span class="sm">{next.data.summary}</span></span>
+        </a>
+      ) : (
+        <a class="up mono" href="/portfolio/" data-astro-prefetch="hover" data-hover-sound>← 一覧へ戻る</a>
+      )}
+    </nav>
+  </article>
+  <script>
+    // ついてくる「← portfolio」は、読んでいる途中だけ：上の「← portfolio」が画面から出たら出して、
+    // いちばん下の「次の作品」が見えてきたら消す（読み終えたところに、戻るボタンを重ねない）
+    const setup = () => {
+      const fb = document.getElementById('floatback'), top = document.querySelector('.pj header .backlink'), pager = document.getElementById('pager');
+      if (!fb || !top) return;
+      let pastTop = false, atEnd = false;
+      const paint = () => { const on = pastTop && !atEnd; fb.classList.toggle('on', on); fb.setAttribute('aria-hidden', String(!on)); fb.querySelector('a')!.tabIndex = on ? 0 : -1; };
+      new IntersectionObserver(([e]) => { pastTop = !e.isIntersecting && e.boundingClientRect.top < 0; paint(); }).observe(top);
+      if (pager) new IntersectionObserver(([e]) => { atEnd = e.isIntersecting; paint(); }).observe(pager);
+    };
+    document.addEventListener('astro:page-load', setup);
+  </script>
+  <Reveal />
+</Base>
+<style>
+  .pj { width: min(860px, 100% - var(--gutter) * 2); margin: 0 auto; padding: 110px 0 40px; }
+  /* ついてくる「← portfolio」：本文の列の左上に、ガラスの小さな板。スクロールで上のリンクが見えなくなったら、すっと出る */
+  .float-back { position: sticky; top: 18px; z-index: 20; height: 0; }
+  .float-back a { position: absolute; left: 0; top: 0; display: inline-flex; gap: 8px; align-items: center; padding: 8px 14px; border-radius: 999px;
+    font: 12px var(--font-mono); letter-spacing: 0.14em; color: var(--ink);
+    background: var(--bar); border: 1px solid var(--bar-line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 6px 18px rgba(40, 70, 110, 0.12);
+    opacity: 0; transform: translateY(-8px); pointer-events: none; transition: opacity 0.25s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .float-back.on a { opacity: 1; transform: none; pointer-events: auto; }
+  .float-back a span { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .float-back a:hover span { transform: translateX(-3px); }
+  /* 下：次の作品（小さな画像・作品名・ひとこと）。押せることが分かるように、ガラスの板にのせて、乗せると浮く */
+  .pager { margin: 72px 0 0; padding-top: 32px; border-top: 1px solid var(--line); display: flex; justify-content: center; }
+  .pager .nx { display: grid; grid-template-columns: 200px 1fr; gap: 22px; align-items: center; width: min(620px, 100%); padding: 14px; border-radius: 18px;
+    background: var(--glass); border: 1px solid var(--glass-line); box-shadow: 0 6px 20px rgba(40, 70, 110, 0.08);
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s; }
+  .pager .nx:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(40, 70, 110, 0.15); }
+  .pager .th { display: block; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, 0.5); }
+  .pager .th img { width: 100%; height: 100%; display: block; }
+  .pager .tx { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .pager .lb { font-size: 11px; letter-spacing: 0.14em; color: var(--accent); }
+  .pager .tt { font-size: 20px; color: var(--ink); }
+  .pager .sm { font-size: 13px; line-height: 1.6; color: var(--sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pager .up { padding: 10px 20px; border-radius: 999px; font-size: 12px; letter-spacing: 0.14em; color: var(--ink); border: 1px solid var(--line); transition: background 0.2s; }
+  .pager .up:hover { background: var(--glass); }
+  @media (max-width: 640px) {
+    .pager .nx { grid-template-columns: 1fr; gap: 12px; }
+    .float-back { top: 12px; }
+  }
+  header { text-align: center; margin-bottom: 48px; }
+  .crumb { margin: 0; font-size: 12px; color: var(--sub); } .crumb a:hover { color: var(--ink); }
+  h1 { margin: 18px 0 0; font: 400 clamp(30px, 4vw, 44px) / 1.3 var(--font-sans); letter-spacing: 0.04em; }
+  .sum { margin: 14px 0 0; color: var(--sub); }
+  .img { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 16px; }
+  .img.cover { object-fit: cover; object-position: top center; }
+  .img.contain { object-fit: contain; background: rgba(0, 0, 0, 0.3); }
+  /* 画像の説明と、2枚目以降の画像 */
+  .cap { margin: 12px 0 0; text-align: center; font-size: 12px; letter-spacing: 0.06em; color: var(--sub); }
+  .more { margin: 36px 0 0; }
+  /* デモ動画：16:9 のまま全体を見せる */
+  .img.vid { aspect-ratio: 16 / 9; object-fit: contain; background: #000; }
+  @media (max-width: 640px) {
+    /* スマホでは、画像のまわりのガラスの枠を細く */
+    :global(.shotframe) { padding: 6px !important; border-radius: 20px !important; }
+    .img { border-radius: 14px; }
+    /* スマホの画面を撮った動画（まんなかにスマホがあるもの）は、まんなかを大きく見せる */
+    .img.vid.phone { aspect-ratio: 4 / 5; object-fit: cover; }
+  }
+  .shot { aspect-ratio: 16 / 10; display: grid; place-items: center; font-size: 11px; color: var(--sub); background: linear-gradient(135deg, rgba(220, 232, 240, 0.35), rgba(243, 248, 251, 0.18)); }
+  /* まとめ：ガラスの板に、担当の1文と、表の形で事実だけ */
+  .brief { margin: 48px 0 0; padding: 28px 32px; border-radius: 18px; }
+  .mine { margin: 0 0 20px; font-size: 16px; line-height: 1.8; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px 28px; margin: 0; }
+  .facts dt { font-size: 11px; letter-spacing: 0.12em; color: var(--sub); }
+  .facts dd { margin: 4px 0 0; font-size: 14px; line-height: 1.6; }
+  .facts .res { color: var(--accent); font-weight: 600; }
+  .links { margin: 20px 0 0; display: flex; gap: 22px; font-size: 12px; letter-spacing: 0.12em; }
+  @media (max-width: 640px) { .brief { padding: 22px 20px; } }
+  .links a:hover { color: var(--accent); }
+  .links .priv { color: var(--sub); }
+  .body { margin-top: 72px; font-size: 16px; line-height: 2.1; }
+  /* 本文の小見出しと画像（過程を見せる作品のため） */
+  .body :global(h3) { margin: 2.2em 0 0.6em; font-size: 17px; font-weight: 500; letter-spacing: 0.04em; }
+  .body :global(p:has(> img)) { margin: 20px 0 8px; }
+  .body :global(img) { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--glass-line); background: #fff; }
+  .body :global(h2) { margin: 2.4em 0 0.8em; font-size: 14px; font-family: var(--font-mono); letter-spacing: 0.16em; color: var(--sub); font-weight: 400; }
+</style>

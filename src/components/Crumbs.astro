@@ -1,0 +1,42 @@
+---
+// 今いる場所：左上に「shelf > 本の名前」のように、階層で出す（トップページには出さない）
+// 上の階層は、押すとそのページへ戻れる
+interface Props { title?: string }
+const { title } = Astro.props;
+const NAMES: Record<string, string> = { portfolio: 'portfolio', blog: 'blog', shelf: 'shelf', photos: 'photos', profile: 'profile' };
+const segs = Astro.url.pathname.split('/').filter(Boolean);
+const section = segs[0];
+const parts: { label: string; href?: string }[] = [];
+if (section && NAMES[section]) {
+  parts.push({ label: NAMES[section], href: segs.length > 1 ? `/${section}/` : undefined });
+  if (segs.length > 1 && title) parts.push({ label: title });
+} else if (section) {
+  parts.push({ label: 'not found' });
+}
+---
+{parts.length > 0 && (
+  <nav class="crumbs mono" aria-label="今いる場所">
+    {parts.map((p) => (
+      <span class="part">
+        <span class="gt" aria-hidden="true">&gt;</span>
+        {p.href ? <a href={p.href}>{p.label}</a> : <span aria-current="page">{p.label}</span>}
+      </span>
+    ))}
+  </nav>
+)}
+
+<style>
+  /* しるし（上から 24px、高さ 44px）と同じ高さ。ページといっしょに流れる（読んでいる中身にかぶらないように） */
+  .crumbs { position: absolute; z-index: 51; top: 24px; left: var(--gutter); height: 44px; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - var(--gutter) * 2 - 80px);
+    font-size: 13px; letter-spacing: 0.16em; color: var(--sub); white-space: nowrap; }
+  .part { display: inline-flex; gap: 10px; min-width: 0; }
+  .part:last-child { overflow: hidden; }
+  .part:last-child > :last-child { overflow: hidden; text-overflow: ellipsis; }
+  .gt { opacity: 0.7; }
+  a { color: var(--sub); transition: color 0.3s; }
+  a:hover { color: var(--ink); }
+  [aria-current='page'] { color: var(--ink); }
+  /* 家は行き先の列の先頭にあるので、パンくずは左のはしから。先頭の「>」は出さない */
+  .part:first-child .gt { display: none; }
+  @media (max-width: 860px) { .crumbs { top: 16px; max-width: calc(100vw - var(--gutter) * 2); font-size: 12px; letter-spacing: 0.1em; } }
+</style>

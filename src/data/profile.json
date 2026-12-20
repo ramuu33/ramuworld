@@ -1,0 +1,111 @@
+{
+  "name": "ramu",
+  "intro": [
+    "東京デザインテクノロジーセンター専門学校ホワイトハッカー専攻のramuです！",
+    "ITの世界で自分の好きを探しながら冒険中"
+  ],
+  "can": [
+    "企画　デザイン　開発　探究"
+  ],
+  "tags": [],
+  "links": [
+    {
+      "label": "GITHUB",
+      "href": "https://github.com/ramuu33"
+    },
+    {
+      "label": "X",
+      "href": "https://x.com/ramuuuu3333"
+    },
+    {
+      "label": "INSTAGRAM",
+      "href": "https://www.instagram.com/save_418/"
+    },
+    {
+      "label": "MAIL",
+      "href": "mailto:ttc2450sw0010@edu.tech.ac.jp"
+    }
+  ],
+  "history": [
+    {
+      "y": "2026.11",
+      "t": "ShipLabHackathon",
+      "work": "okan"
+    },
+    {
+      "y": "2026.11",
+      "t": "ramuworld 制作",
+      "work": "ramuworld"
+    },
+    {
+      "y": "2026.09",
+      "t": "HACK STAGE vol.3",
+      "r": "優秀賞",
+      "work": "anaba"
+    },
+    {
+      "y": "2026.09",
+      "t": "株式会社ログビー",
+      "r": "インターン中"
+    },
+    {
+      "y": "2026.09",
+      "t": "tornado hackathon",
+      "work": "mimoria"
+    },
+    {
+      "y": "2026.07",
+      "t": "Tech.c × AWS 企業プロジェクト",
+      "work": "aws-anaba"
+    },
+    {
+      "y": "2026.07",
+      "t": "Advanced Cryptography",
+      "r": "受講",
+      "link": "https://github.com/ramuu33/advanced-cryptography-2026"
+    },
+    {
+      "y": "2026.07",
+      "t": "校内ハッカソン",
+      "work": "kotozute"
+    },
+    {
+      "y": "2026.02",
+      "t": "42 Tokyo Piscine",
+      "r": "不合格"
+    },
+    {
+      "y": "2025.12",
+      "t": "技育ハッカソン vol.16",
+      "work": "kirakuji"
+    },
+    {
+      "y": "2025.11",
+      "t": "全国型CTFコンテスト"
+    },
+    {
+      "y": "2025.06",
+      "t": "Tech.c × ソフトバンクハッカソン",
+      "r": "優秀賞",
+      "work": "softbank-chatbot"
+    },
+    {
+      "y": "2024.04",
+      "t": "東京デザインテクノロジーセンター専門学校",
+      "r": "入学"
+    }
+  ],
+  "learning": [
+    "ネットワーク",
+    "セキュリティ",
+    "プログラミング",
+    "HACK THE BOX",
+    "packet tracer"
+  ],
+  "certs": [
+    {
+      "name": "未来の私頼んだぞ",
+      "date": "多分とる←"
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+---
+import Base from '../layouts/Base.astro';
+import RamuMark from '../components/RamuMark.astro';
+import { getCollection } from 'astro:content';
+import { ym } from '../lib/format';
+// 最新の記録を3件：作品（作り終えた日）・記事・よんだ本・写真をまぜて、新しい順。日付は月まで（作品の終わりの日は、並び順用に月末にしているものがあるので）
+const lab = (await getCollection('lab', (e) => !e.data.draft)).map((e) => ({ d: e.data.finished ?? e.data.date, kind: 'portfolio', title: e.data.title, href: `/portfolio/${e.id}/` }));
+const blog = (await getCollection('blog', (e) => !e.data.draft)).map((e) => ({ d: e.data.date, kind: 'blog', title: e.data.title, href: `/blog/${e.id}/` }));
+const shelf = (await getCollection('shelf', (e) => e.data.status === 'read' && !!e.data.finished)).map((e) => ({ d: e.data.finished!, kind: 'shelf', title: e.data.title, href: `/shelf/${e.id}/` }));
+const photos = (await getCollection('photos', (e) => !!e.data.date)).map((e) => ({ d: e.data.date!, kind: 'photos', title: e.data.title, href: '/photos/' }));
+const latest = [...lab, ...blog, ...shelf, ...photos].sort((a, b) => b.d.getTime() - a.d.getTime()).slice(0, 3);
+---
+<Base>
+  <!-- トップページ：一画面で完結する「部屋」。まんなかに差しこむ光（背景の water.ts、data-spot）に、名前と一言を重ねる -->
+  <section class="hero" data-spot>
+    <!-- 初めてトップを開いたとき（登場の動きがあるとき）は、まだ光を差さない。入力が全部終わってから差しこむ。
+         背景の光は、ページのはじめから「光のしるし（data-spot）」を見るので、描かれる前に外しておく -->
+    <script is:inline>
+      (function () {
+        var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reduce && !sessionStorage.getItem('ramu:intro')) document.currentScript.parentElement.removeAttribute('data-spot');
+      })();
+    </script>
+    <div class="center">
+      <!-- サイトのしるし：ramu の顔（線だけ）を、名前の D の右肩に -->
+      <h1 aria-label="RAMUWORLD">{"RAMUWORL".split("").map((c) => <span class="ch" aria-hidden="true">{c}</span>)}<span class="d"><span class="ch" aria-hidden="true">D</span><span class="mk" aria-hidden="true"><RamuMark id="mk-title" class="mk-svg" /></span></span></h1>
+      <!-- 名前の下はターミナル：一言を打ったあと、ramu が自分でコマンドを打って、最新の記録が出力される。
+           行の頭は1行目（一言）にそろえる。2行目からは、名前の位置を動かさないように下へ重ねる -->
+      <div class="sub mono">
+        <p class="ln" aria-label="> welcome to ramu's world"><span class="tx" aria-hidden="true">&gt; welcome to ramu's world</span><span class="rest" aria-hidden="true"></span></p>
+        <div class="more">
+          <p class="ln cmd" aria-hidden="true"><span class="tx">&gt; ramu log --latest</span></p>
+          {latest.length > 0 && (
+            <ul class="log" aria-label="最新の記録">
+              {latest.map((l) => <li><a href={l.href} data-astro-prefetch="hover" data-hover-sound><span class="dt">{ym(l.d)}</span><span class="kd">{l.kind}</span><span class="tt">{l.title}</span></a></li>)}
+            </ul>
+          )}
+          <p class="ln end" aria-hidden="true"><span class="tx">&gt; </span><span class="caret"></span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  // トップの登場：ramu が名前の上を左からぴょんぴょん跳んでいき、着地するたびに足もとの文字が浮かび上がる。
+  // 最後に D の右肩に着地して、下の一言がふわっと出る。
+  // 動くのは、その訪問で最初にトップを開いたときだけ（2回目からは、はじめから出ている）。動きを減らす設定でも動かさない
+  const KEY = 'ramu:intro';
+  const play = () => {
+    const hero = document.querySelector<HTMLElement>('.hero');
+    if (!hero) return;
+    const chs = [...hero.querySelectorAll<HTMLElement>('h1 .ch')];
+    const mk = hero.querySelector<HTMLElement>('.mk')!, sub = hero.querySelector<HTMLElement>('.sub')!;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || sessionStorage.getItem(KEY)) { hero.classList.add('shown'); return; }
+    sessionStorage.setItem(KEY, '1');
+    hero.classList.add('intro');
+
+    // ramu の着地点：R から D まで、1文字ずつ文字の真ん中の上 → 最後は D の右肩（いつもの場所）
+    const end = mk.getBoundingClientRect();
+    const ex = end.left + end.width / 2, ey = end.bottom;
+    const em = parseFloat(getComputedStyle(hero.querySelector('h1')!).fontSize);
+    const stops = chs.map((_, i) => {
+      const r = chs[i].getBoundingClientRect();
+      return { x: r.left + r.width / 2 - ex, y: r.top + em * 0.18 - ey, upto: i };
+    });
+    stops.push({ x: 0, y: 0, upto: chs.length - 1 });
+
+    // ジャンプは本物っぽく：空中は重力の放物線（上がるほどゆっくり、落ちるほど速く）。
+    // 着地でつぶれて、すぐに次のためにしゃがみ（ため）、のびながら飛び立つ。上りは少しあお向け、下りは前のめり
+    // 最初は、画面のいちばん上の外から落ちてくる。落ちる時間は高さに合わせる（重力では、高さの平方根に比例）
+    const dropH = Math.max(em * 1.4, ey + stops[0].y + end.height + 24);
+    const FALL = Math.min(820, 340 * Math.sqrt(dropH / (em * 1.4)));
+    // 軽やかに：地面にいる時間は短く（ちょんと触れてすぐ跳ぶ）、空中は長めで、いちばん上でふわっと浮く
+    const GROUND = 105, AIR = 310, START = FALL + 260, STEP = GROUND + AIR;
+    // 着地は、まだ文字のない場所（つぶれた文字の高さ）まで落ちてぶつかる。そのあと現れる文字に押し上げられて、跳ぶ
+    const CAP = em * 0.7;                                // 文字の高さ（大文字）
+    const low = (p: { x: number; y: number }) => ({ x: p.x, y: p.y + CAP * 0.4 });
+    const landAt = (i: number) => START + STEP * i;      // i 番目の着地点に着く時刻
+    const total = landAt(stops.length - 1) + 560;
+    const k: Keyframe[] = [];
+    const at = (t: number) => Math.min(1, Math.max(0, t / total));
+    const T = (x: number, y: number, sx = 1, sy = 1, rot = 0) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+    const N = 12;                                        // 放物線を何こまに分けるか
+    // 空中：a から b へ、高さ h の放物線。速さに合わせて、たてにのびる
+    const air = (a: { x: number; y: number }, b: { x: number; y: number }, t0: number, dur: number, h: number, r0 = 0, r1 = 0) => {
+      for (let n = 1; n < N; n++) {
+        const u = n / N;
+        const x = a.x + (b.x - a.x) * u;
+        // いちばん上で少し長く浮く（放物線より頭がまるい弧）
+        const y = a.y + (b.y - a.y) * u - h * Math.pow(Math.sin(Math.PI * u), 0.8);
+        const v = Math.abs(1 - 2 * u);                   // 上下の速さ（いちばん高いところで 0）
+        const sy = 1 + 0.07 * v, sx = 1 / sy;
+        const lean = 7 * (u - 0.5);                      // 上りはあお向け、下りは前のめり
+        k.push({ offset: at(t0 + dur * u), transform: T(x, y, sx, sy, r0 + (r1 - r0) * u + lean) });
+      }
+    };
+    // はじめ：画面の上の外から、重力でまっすぐ落ちてくる（落ちるほど速く、のびる）
+    const s0 = stops[0], drop = dropH;
+    k.push({ offset: 0, opacity: 1, transform: T(s0.x, s0.y - drop) });
+    k.push({ offset: at(START - FALL), opacity: 1, transform: T(s0.x, s0.y - drop, 0.96, 1.04) });
+    for (let n = 1; n < N; n++) {
+      const u = n / N;
+      k.push({ offset: at(START - FALL + FALL * u), transform: T(s0.x, low(s0).y - (drop + CAP * 0.4) * (1 - u * u), 1 / (1 + 0.16 * u), 1 + 0.16 * u) });
+    }
+    for (let i = 0; i < stops.length - 1; i++) {
+      const a = stops[i], b = stops[i + 1], L = landAt(i);
+      const last = i === stops.length - 2;
+      k.push({ offset: at(L), transform: T(a.x, low(a).y, 1.1, 0.9) });                 // ちょんと触れて、軽くつぶれる
+      k.push({ offset: at(L + 45), transform: T(a.x, a.y + CAP * 0.12, 1.03, 0.97) });  // 現れた文字に押し上げられて
+      k.push({ offset: at(L + GROUND), transform: T(a.x, a.y, 0.93, 1.08) });           // はずむように、のびて飛び立つ
+      air(a, last ? b : low(b), L + GROUND, AIR, em * (last ? 0.72 : 0.55), 0, last ? 12 : 0);
+    }
+    // 最後：D の右肩に着地して、ぽよんと止まる
+    const E = landAt(stops.length - 1);
+    k.push({ offset: at(E), transform: T(0, 0, 1.1, 0.9, 12) });
+    k.push({ offset: at(E + 90), transform: T(0, 0, 0.96, 1.05, 12) });
+    k.push({ offset: at(E + 200), transform: T(0, 0, 1.02, 0.98, 12) });
+    k.push({ offset: at(E + 320), transform: T(0, 0, 1, 1, 12) });
+    k.push({ offset: 1, opacity: 1, transform: T(0, 0, 1, 1, 12) });
+    mk.animate(k, { duration: total, fill: 'both' });
+
+    // 文字：ramu が着地して、ぶつかった瞬間に現れる。ぶつかった勢いでつぶれた形で出てきて、
+    // トランポリンのようにのび上がり、ぷるんと止まる（足もとを支点に）。着地の前には、まだ何もない
+    chs.forEach((el, i) => {
+      el.animate([
+        { opacity: 0, transform: 'translateY(0.03em) scale(1.12, 0.6)' },
+        { opacity: 1, transform: 'scale(1.05, 0.86)', offset: 0.12 },
+        { opacity: 1, transform: 'translateY(-0.02em) scale(0.97, 1.05)', offset: 0.34 },
+        { opacity: 1, transform: 'scale(1.01, 0.99)', offset: 0.62 },
+        { opacity: 1, transform: 'none' },
+      ], { duration: 360, delay: landAt(i), easing: 'ease-out', fill: 'both' });
+    });
+    // 名前の下のターミナル：一言 → コマンド（ramu が自分で打つ）→ 最新の記録が出力される → 次の入力待ち
+    // カーソルは1つだけ。打っている行へ移っていく
+    const caret = sub.querySelector<HTMLElement>('.caret')!;
+    const [l1, lc, lend] = [sub.querySelector<HTMLElement>('.ln')!, sub.querySelector<HTMLElement>('.cmd')!, sub.querySelector<HTMLElement>('.end')!];
+    const logs = [...sub.querySelectorAll<HTMLElement>('.log li')];
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // 1行を打つ：「> 」はすぐ出て、そのあと1文字ずつ（速さに少しむら。空白は少し長め）。
+    // rest があれば、まだ打っていない文字を見えないまま置いて、行の幅を変えない（1行目は真ん中そろえなので）
+    const typeLine = async (ln: HTMLElement, speed = 1) => {
+      const tx = ln.querySelector<HTMLElement>('.tx')!, rest = ln.querySelector<HTMLElement>('.rest');
+      const line = tx.dataset.full ?? (tx.dataset.full = tx.textContent || '');
+      const show = (n: number) => { tx.textContent = line.slice(0, n); if (rest) rest.textContent = line.slice(n); };
+      ln.style.visibility = 'visible';
+      tx.after(caret); sub.classList.add('typing');
+      show(2); await wait(600);
+      // 1文字 約0.09〜0.2秒（人が打つくらい）。空白のあとは少し考えるように長め
+      for (let i = 3; i <= line.length; i++) { show(i); await wait((line[i - 1] === ' ' ? 230 : 90 + Math.random() * 110) * speed); }
+      sub.classList.remove('typing');
+    };
+    // はじめは、2行目から下を隠しておく
+    for (const el of [lc, lend]) el.style.visibility = 'hidden';
+    logs.forEach((li) => (li.style.opacity = '0'));
+    l1.querySelector<HTMLElement>('.tx')!.dataset.full = l1.querySelector<HTMLElement>('.tx')!.textContent || '';
+    l1.querySelector<HTMLElement>('.tx')!.textContent = '';
+    l1.querySelector<HTMLElement>('.rest')!.textContent = l1.querySelector<HTMLElement>('.tx')!.dataset.full!;
+    setTimeout(async () => {
+      sub.style.opacity = '1';
+      await typeLine(l1);
+      await wait(650);                       // ひと呼吸おいて、コマンドを打つ
+      await typeLine(lc, 0.85);
+      await wait(520);                       // Enter を押す前の、ひと間
+      caret.remove();                        // Enter：カーソルが消えて、結果が一度にぱっと出る
+      await wait(90);
+      logs.forEach((li) => (li.style.opacity = '1'));
+      await wait(900);                       // 出力が終わって、ひと呼吸おいてから、次の入力待ちの行が出る
+      lend.style.visibility = 'visible';
+      lend.querySelector('.tx')!.after(caret); // 次の入力待ち：カーソルが点滅
+      await wait(500);
+      hero.setAttribute('data-spot', '');      // 入力が全部終わったら、光がふわっと差しこむ
+    }, total - 200);
+  };
+  document.addEventListener('astro:page-load', play);
+</script>
+
+<style>
+  /* スクロールしない。行き先は左はし（スマホは下のドック）にまかせる */
+  :global(body:has(.hero) .ft) { display: none; }
+
+  .hero { position: relative; min-height: calc(100svh - var(--header-h)); }
+  /* 光は画面のまんなか（左の列ではなく、画面ぜんたいの中心）にあるので、文字も画面の中心にそろえる */
+  .center { position: fixed; left: 50%; top: 47%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+  h1 { margin: 0; font: 600 clamp(40px, 6.4vw, 88px) / 1 'Urbanist', sans-serif; letter-spacing: 0.06em; color: var(--ink); white-space: nowrap; }
+  .sub { margin: 30px 0 0; padding-left: 0.08em; font-size: 14px; font-weight: 500; letter-spacing: 0.12em; color: var(--ink); }
+  @media (max-width: 860px) { .sub { margin-top: 22px; font-size: 12px; letter-spacing: 0.06em; white-space: nowrap; } }
+  /* 夜は、光のすじの上でも読めるように、文字のまわりを部屋の暗さでうっすら包む */
+  :global([data-theme='dark']) h1, :global([data-theme='dark']) .sub { text-shadow: 0 0 10px var(--wall-top), 0 0 22px var(--wall-top); }
+  :global([data-theme='dark']) .sub { color: var(--ink); opacity: 0.92; }
+
+  /* ramu のしるし：D の右肩に、少しかたむけて */
+  .d { position: relative; }
+  .ch { display: inline-block; transform-origin: 50% 100%; }
+  /* 名前の下のターミナル。1行目（一言）は真ん中に。2行目からは、1行目の頭にそろえて下に重ねる（名前の位置は動かさない） */
+  /* 名前の下のターミナル：全部の行を、同じ文字の大きさ・字間・行の高さで、一定のリズムに並べる。
+     行の頭は、名前の左はし（R）にそろえる（名前と同じ幅の中に、左そろえで置く） */
+  .sub { position: relative; align-self: stretch; text-align: left; line-height: 1.9; }
+  .ln { margin: 0; white-space: nowrap; }
+  .more { position: absolute; left: 0; top: 100%; text-align: left; pointer-events: auto; }
+  .log { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto auto auto; white-space: nowrap; }
+  .log li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .log a { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 2ch; align-items: baseline; color: var(--sub); }
+  .log .kd { color: var(--accent); }
+  .log .tt { color: var(--ink); }
+  /* ターミナルのリンクのように：乗せると下線が出るだけ */
+  .log a:hover .tt, .log a:focus-visible .tt { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .log a:focus-visible { outline: none; }
+  /* 打っている場所のカーソル：四角が点滅（打っているあいだは点灯したまま） */
+  .caret { display: inline-block; width: 0.55em; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: currentColor; opacity: 0.75; animation: blink 1.05s steps(1) infinite; }
+  .sub.typing .caret { animation: none; }
+  .rest { visibility: hidden; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+  /* 登場の動きのあいだは、文字・ramu・一言をいったん隠す（動きが見せていく）。動かないときは、はじめから出す */
+  .hero:not(.shown) .ch, .hero:not(.shown) .mk, .hero:not(.shown) .sub { opacity: 0; }
+  /* 念のため：動きの準備ができないとき（スクリプトが動かないなど）も、少ししたら出す */
+  .hero:not(.shown):not(.intro) :is(.ch, .mk, .sub) { animation: show-anyway 0s 2.5s forwards; }
+  @keyframes show-anyway { to { opacity: 1; } }
+  .mk { position: absolute; width: 0.72em; height: 0.72em; left: 78%; top: -0.6em; transform: rotate(12deg); transform-origin: 50% 100%; color: var(--ink); pointer-events: none; }
+  .mk :global(.mk-svg) { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+</style>

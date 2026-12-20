@@ -1,0 +1,369 @@
+---
+// 行き先と、部屋の明かり（上の帯はなくして、画面のはしに置く）
+//  - パソコン：左はしに行き先のアイコンを縦に（名前はマウスを乗せると出る）、その下に明かりの縦の帯。右はしには何も置かない
+//  - 指で触る広い画面（iPad など）：アイコンの下に名前を出す（乗せて見られないので）
+//  - スマホ：家・行き先・明かりを、アイコンだけで下に浮かぶドックに1列で並べる（親指が届く場所）。明かりは太陽を押すとドックの上に帯が出る
+//  画面の大きさで切りかえる。両方を同時には出さない
+// 背景の色の時間は src/scripts/clock.ts（時刻は画面に出さない）
+const path = Astro.url.pathname;
+// アイコンは細い線だけ（24×24 の中に描く。色は文字と同じ）
+const nav = [
+  { href: '/portfolio/', label: 'PORTFOLIO', icon: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>' },
+  { href: '/blog/', label: 'BLOG', icon: '<path d="M4.5 19.5l1-4.2L15.8 5a1.8 1.8 0 0 1 2.6 0l.6.6a1.8 1.8 0 0 1 0 2.6L8.7 18.5z"/><path d="M13.5 7.3l3.2 3.2"/>' },
+  { href: '/shelf/', label: 'SHELF', icon: '<rect x="5" y="5" width="3.2" height="14" rx=".6"/><rect x="9.6" y="8" width="3.2" height="11" rx=".6"/><path d="M14.6 7.6l3-.8 3.1 11.6-3 .8z"/><path d="M3 20.5h18"/>' },
+  { href: '/photos/', label: 'PHOTOS', icon: '<rect x="3.5" y="6.5" width="17" height="12.5" rx="2"/><circle cx="12" cy="12.7" r="3.3"/><path d="M8.5 6.5l1.2-2h4.6l1.2 2"/>' },
+  { href: '/profile/', label: 'PROFILE', icon: '<circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c1.2-4 3.8-5.6 7-5.6s5.8 1.6 7 5.6"/>' },
+];
+const isOn = (href: string) => path.startsWith(href);
+---
+
+<header class="hd" transition:persist="header">
+
+  <div class="dock">
+    <nav class="nav" id="nav" aria-label="メインメニュー">
+      <!-- パソコン：カーソルを追いかけるガラスの板と、いっしょに動く名前（1つずつ） -->
+      <span class="pill" id="pill" aria-hidden="true"></span>
+      <span class="plabel" id="plabel" aria-hidden="true"><span></span></span>
+      <!-- 家：行き先の先頭（パソコンの左の列も、スマホの下のタブも同じ並び） -->
+      <a class="dhome" id="dhome" href="/" data-astro-prefetch="hover" data-hover-sound aria-label="HOME" aria-current={path === '/' ? 'page' : undefined}>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4.8l8 6.4"/><path d="M6 9.6V19.5h12V9.6"/><path d="M10.2 19.5v-4.6a1.8 1.8 0 0 1 3.6 0v4.6"/></svg>
+        <span class="t">HOME</span>
+      </a>
+      {nav.map((n) => (
+        <a href={n.href} data-astro-prefetch="hover" data-hover-sound aria-label={n.label} aria-current={isOn(n.href) ? 'page' : undefined}>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" set:html={n.icon} />
+          <span class="t">{n.label}</span>
+        </a>
+      ))}
+    </nav>
+
+    <!-- 部屋の明かり：細い色の帯（朝 → 昼 → 午後 → 夕方 → 夜）。タップ・なぞるで選ぶ。なぞりながら帯から離すほど細かく動く。
+         左が朝、右が夜。
+         パソコンでは太陽のアイコンだけを置き、カーソルを乗せる（タップする）と横に帯が出る。スマホではドックにいつも出ている。
+         選んだ色はその訪問のあいだだけ。次に来たときは ramu の時間の色から始まる -->
+    <div class="lb" id="lightbar">
+      <!-- 音：はじめから音あり。押すと切れる（選んだことは覚えておく）。パソコンは太陽の上、スマホは明かりの帯のとなり -->
+      <button class="snd" id="sndbtn" type="button" aria-label="音" aria-pressed="false">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5h3l4.5-3.8v12.6L7.5 14.5h-3z"/><path class="wv" d="M15.3 9.2a4 4 0 0 1 0 5.6M17.8 6.9a7.3 7.3 0 0 1 0 10.2"/><path class="mt" d="M15.5 9.8l4.4 4.4M19.9 9.8l-4.4 4.4"/></svg>
+      </button>
+      <button class="lb-btn" id="lbbtn" type="button" aria-label="部屋の明かり" aria-expanded="false" aria-controls="lbpop">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.2M12 19v2.2M2.8 12h2.2M19 12h2.2M5.5 5.5l1.6 1.6M16.9 16.9l1.6 1.6M5.5 18.5l1.6-1.6M16.9 7.1l1.6-1.6"/></svg>
+        <span class="t">LIGHT</span>
+      </button>
+      <div class="lb-pop" id="lbpop">
+        <div class="lb-track" id="lbtrack" role="slider" tabindex="0" aria-label="部屋の明かり"
+          aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="ramu の時間">
+          <span class="lb-line" aria-hidden="true"></span>
+          <span class="lb-fill" aria-hidden="true"></span>
+          <span class="lb-tip" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<script>
+  import '../scripts/clock';
+  import { setSound, soundOn, sfx } from '../scripts/sound';
+  import { navigate } from 'astro:transitions/client';
+  // パソコン（マウスがある広い画面）：左の列のボタンは、乗せるだけでそのページへ移る（本人の希望）。
+  // 通りすぎただけで移らないように 0.5秒待ち、そのあいだボタンのふちに光が回る（離せば取りやめ）。押せばすぐ移る。
+  // キーボードで選んだだけでは移らない（Enter で移る）。指で触る画面やスマホでは今までどおり押して移る
+  const DWELL = 500;
+  const canHover = matchMedia('(hover: hover) and (min-width: 861px)');
+  let dwellTimer = 0, dwellEl: HTMLElement | null = null;
+  const stopDwell = () => { clearTimeout(dwellTimer); dwellEl?.classList.remove('dwell'); dwellEl = null; };
+  document.querySelectorAll<HTMLAnchorElement>('#nav a').forEach((a) => {
+    a.addEventListener('pointerenter', (e) => {
+      if (!canHover.matches || e.pointerType !== 'mouse' || a.getAttribute('aria-current') === 'page') return;
+      stopDwell(); dwellEl = a; a.classList.add('dwell');
+      // 移る直前に、まだカーソルが乗っているかを確かめる（離れたことを取りこぼしても移らない）
+      dwellTimer = window.setTimeout(() => { const still = a.matches(':hover'); stopDwell(); if (still) { sfx.go(); navigate(a.href); } }, DWELL);
+    });
+    a.addEventListener('pointerleave', stopDwell);
+    a.addEventListener('click', stopDwell);
+  });
+  document.addEventListener('astro:before-preparation', stopDwell);
+
+  // ガラスの板がカーソルを追いかける（ばねでするっとすべる）。名前も1つだけ、板といっしょに動いて入れかわる。
+  // 乗せたボタンの中では、アイコンがカーソルのほうへ少し吸いつく
+  {
+    const navEl = document.getElementById('nav')!, pill = document.getElementById('pill')!, plabel = document.getElementById('plabel')!, ptxt = plabel.firstElementChild as HTMLElement;
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    // 名前を出したままにできる広さ（左の列が広い画面）。狭いときは、止まっている板には名前を出さない（中身にかぶるので）
+    const wide = matchMedia('(min-width: 1200px)');
+    let y = 0, v = 0, ty = 0, op = 0, top = 0, lop = 0, ltop = 0, raf = 0, cur: HTMLElement | null = null, last = 0, hovering = false, restTimer = 0;
+    const step = (t: number) => {
+      const dt = Math.min(0.032, (t - (last || t)) / 1000 || 1 / 60); last = t;
+      if (still.matches) { y = ty; v = 0; op = top; lop = ltop; }
+      // 行きすぎず、伸びもしない、まっすぐ止まるばね（さっと動かしても、ゆれたり、はね返ったりしない）
+      else { v += (-900 * (y - ty) - 60 * v) * dt; y += v * dt; op += (top - op) * Math.min(1, dt * 18); lop += (ltop - lop) * Math.min(1, dt * 18); }
+      pill.style.transform = `translateY(${y}px)`; pill.style.opacity = String(op);
+      plabel.style.transform = `translateY(${y}px)`; plabel.style.opacity = String(lop);
+      if (Math.abs(v) > 0.05 || Math.abs(y - ty) > 0.1 || Math.abs(op - top) > 0.01 || Math.abs(lop - ltop) > 0.01) raf = requestAnimationFrame(step); else { raf = 0; last = 0; }
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
+    const setText = (a: HTMLElement) => { if (cur !== a) { cur = a; ptxt.textContent = a.getAttribute('aria-label') || ''; } };
+    // 乗せていないときは、今いるページのボタンに板と名前を止めておく（これがページの名前の代わり）
+    const rest = (jump = false) => {
+      if (hovering) return;
+      const here = navEl.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!here || !canHover.matches) { top = 0; ltop = 0; cur = null; kick(); return; }
+      ty = here.offsetTop; if (jump || op < 0.05) { y = ty; v = 0; }
+      top = 1; ltop = wide.matches ? 1 : 0; setText(here); kick();
+    };
+    navEl.querySelectorAll<HTMLAnchorElement>('a').forEach((a) => {
+      const ic = a.querySelector<SVGElement>('.ic');
+      a.addEventListener('pointerenter', (e) => {
+        if (!canHover.matches || e.pointerType !== 'mouse') return;
+        hovering = true; clearTimeout(restTimer);
+        ty = a.offsetTop; if (op < 0.05) { y = ty; v = 0; } top = 1; ltop = 1;
+        setText(a);
+        kick();
+      });
+      a.addEventListener('pointermove', (e) => {
+        if (!canHover.matches || still.matches || !ic) return;
+        const r = a.getBoundingClientRect();
+        ic.style.translate = `${((e.clientX - r.left - r.width / 2) * 0.18).toFixed(1)}px ${((e.clientY - r.top - r.height / 2) * 0.18).toFixed(1)}px`;
+      });
+      a.addEventListener('pointerleave', () => { if (ic) ic.style.translate = ''; });
+    });
+    navEl.addEventListener('pointerleave', () => { hovering = false; clearTimeout(restTimer); restTimer = window.setTimeout(() => rest(), 220); });
+    // ページを移ったら（左の列はそのまま残るので）、今いるページへ板を動かす。最初の表示では、すべらせずにそこへ置く
+    let first = true;
+    document.addEventListener('astro:page-load', () => { setTimeout(() => { rest(first); first = false; }, 0); });  // 今いるページの印が付けなおされたあとで
+    wide.addEventListener('change', () => rest(true));
+    canHover.addEventListener('change', () => rest(true));
+  }
+  document.addEventListener('pointermove', (e) => { if (dwellEl && !dwellEl.contains(e.target as Node)) stopDwell(); }, { passive: true });
+  // 明かりのアイコン：乗せると名前が出て、少しすると帯に変わる（押さなくてよい）。指で触る画面では押すと帯が出る。もう一度押す・ほかの場所を押す・Esc で閉じる
+  const lb = document.getElementById('lightbar')!, lbbtn = document.getElementById('lbbtn')!;
+  const openLight = (on: boolean) => { lb.classList.toggle('open', on); lbbtn.setAttribute('aria-expanded', String(on)); };
+  lbbtn.addEventListener('click', () => openLight(!lb.classList.contains('open')));
+  // パソコンで太陽に乗せて、少しして帯が出るとき（CSS が 0.4秒待って出す）に、音を合わせる
+  let lbHover = 0;
+  lbbtn.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'mouse' || !canHover.matches || lb.classList.contains('open')) return;
+    clearTimeout(lbHover);
+    lbHover = window.setTimeout(() => { if (lb.matches(':has(.lb-btn:hover, .lb-pop:hover)')) sfx.open(); }, 420);
+  });
+  lbbtn.addEventListener('pointerleave', () => clearTimeout(lbHover));
+  document.addEventListener('pointerdown', (e) => { if (!lb.contains(e.target as Node)) openLight(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') openLight(false); });
+  // 音のスイッチ
+  const snd = document.getElementById('sndbtn')!;
+  const paintSnd = () => { const v = soundOn(); snd.setAttribute('aria-pressed', String(v)); snd.classList.toggle('on', v); };
+  snd.addEventListener('click', () => { setSound(!soundOn()); paintSnd(); });
+  paintSnd();
+  // ページを移ったら、いまのページの行き先を濃くしなおす
+  const nav = document.getElementById('nav')!;
+  document.addEventListener('astro:page-load', () => {
+    nav.querySelectorAll('a').forEach((a) => {
+      const href = a.getAttribute('href') || '#';
+      const on = href === '/' ? location.pathname === '/' : location.pathname.startsWith(href);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  });
+</script>
+
+<style>
+  /* 帯そのものはなく、中身を画面のはしに置くだけ */
+  .hd { position: fixed; inset: 0; z-index: 50; pointer-events: none; font: 12px var(--font-mono); letter-spacing: 0.12em; color: var(--sub); }
+  .hd > *, .dock > * { pointer-events: auto; }
+  /* 左の列：まんなか＝家と行き先、下＝明かり（すべて 44px の同じ軸） */
+  .dock { position: absolute; left: var(--gutter); top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+  .hd .dock { pointer-events: none; }
+  /* 家：行き先のアイコンと同じ見せ方（乗せると板がうっすら出て、名前が右に出る。トップにいるときは「今いる」） */
+  .logo { position: absolute; left: var(--gutter); top: 24px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--sub); transition: color 0.35s, background 0.35s; }
+  .logo:hover, .logo[aria-current='page'] { color: var(--ink); background: var(--glass); }
+  .logo[aria-current='page'] .ic { stroke-width: 1.6; }
+  .logo .t { position: absolute; left: calc(100% + 10px); top: 50%; transform: translate(-4px, -50%); opacity: 0; pointer-events: none; white-space: nowrap; font-size: 11px; transition: opacity 0.25s, transform 0.25s; }
+  .logo:hover .t, .logo:focus-visible .t { opacity: 1; transform: translate(0, -50%); }
+  /* 左上の階層の文字があるページでは、名前は出さない（重なるので） */
+  :global(body:has(.crumbs)) .logo .t { display: none; }
+
+  /* 行き先：細い線のアイコン（スマホではアイコンの下に文字） */
+  .nav { display: flex; flex-direction: column; }
+  .nav a { position: relative; display: flex; align-items: center; transition: color 0.35s, text-shadow 0.35s, background 0.35s; }
+  .ic { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; transition: filter 0.35s; }
+  .nav a:hover { color: var(--ink); }
+  /* 乗せるだけで移るときの目印：ボタンのふちを光がぐるっと回り、回りきると移る（0.5秒）。
+     作品の画像の枠と同じガラスのふち（白い光。夜は水色の光）が、ほんのり光りながら回る */
+  @property --dw { syntax: '<number>'; inherits: false; initial-value: 0; }
+  .nav a, .logo { --ring: #ffffff; --ring-glow: rgba(255, 255, 255, 0.9); }
+  :global([data-theme='dark']) .nav a, :global([data-theme='dark']) .logo { --ring: rgba(170, 232, 244, 0.85); --ring-glow: rgba(150, 225, 240, 0.7); }
+  .nav a::after, .logo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; opacity: 0;
+    filter: drop-shadow(0 0 3px var(--ring-glow)) drop-shadow(0 0 6px var(--ring-glow));
+    background: conic-gradient(from 0deg, color-mix(in srgb, var(--ring) 55%, transparent) 0, var(--ring) calc(var(--dw) * 1turn), transparent 0);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    --dw: 0; transition: opacity 0.2s; }
+  .nav a.dwell::after, .logo.dwell::after { opacity: 1; --dw: 1; transition: opacity 0.1s, --dw 0.5s linear; }
+  /* 乗せたときの反応：アイコンが少し浮いて、ほんのり光る（押す前から「ここへ行ける」と分かるように。裏ではそのページを先に読みこむ） */
+  .nav a .ic, .logo .ic { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.35s; }
+  @media (hover: hover) {
+    .nav a:hover .ic, .logo:hover .ic { transform: translateY(-1px); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ink) 30%, transparent)); }
+  }
+  /* いまのページ：濃く、少し太く。アイコンがほんのり光る */
+  .nav a[aria-current='page'] { color: var(--ink); text-shadow: 0.35px 0 0 currentColor, -0.35px 0 0 currentColor; }
+  .nav a[aria-current='page'] .ic { stroke-width: 1.6; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ink) 35%, transparent)); }
+
+  /* 行き先の下：部屋の明かり（壁のタッチ式調光の考え方）。細い光のすじを指でなぞる。
+     今の位置まで 1日の色の光がたまり、光の先は今の色でほんのりにじむ。夜は少し強く光って、暗い中でも場所がわかる。
+     帯の色（--stops）と光の先の色（--pick）、帯の長さ（--tw）は clock.ts が作る */
+  .lb-track { position: relative; width: 100%; height: 18px; cursor: pointer; touch-action: none; }
+  /* 当たり判定は見た目より広く（細いすじでもつかみやすく） */
+  .lb-track::before { content: ''; position: absolute; inset: -8px; }
+  .lb-line, .lb-fill { position: absolute; left: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; pointer-events: none; }
+  .lb-line { right: 0; background: color-mix(in srgb, var(--ink) 13%, transparent); }
+  .lb-fill {
+    /* 光は今の位置までの長さ。色の帯は帯全体の長さで固定（--tw）なので、のびても色はずれない */
+    width: max(3px, var(--at, 50%));
+    background: linear-gradient(90deg, var(--stops, #f6f0e4, #e8f4fb, #f4ead6, #a6b3c4)) 0 0 / var(--tw, 110px) 100% no-repeat;
+    filter: drop-shadow(0 0 3px var(--pick, #cfe4ee)) drop-shadow(0 0 1px color-mix(in srgb, var(--ink) 30%, transparent));
+    transition: width 0.12s;
+  }
+  .lb-track.drag .lb-fill { transition: none; }
+  .lb-tip { display: none; }
+  .lb-track:hover .lb-line { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  :global([data-theme='dark']) .lb-line { background: color-mix(in srgb, #9fe3ee 14%, transparent); box-shadow: 0 0 4px color-mix(in srgb, #9fe3ee 18%, transparent); }
+  :global([data-theme='dark']) .lb-fill { filter: brightness(0.85) drop-shadow(0 0 5px var(--pick, #9fe3ee)); }
+  .lb-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+
+  @media (min-width: 861px) {
+    /* パソコン：アイコンだけを縦に。名前は、マウスを乗せたとき（キーボードで選んだとき）に右に出る */
+    .nav { gap: 4px; }
+    .nav a { width: 44px; height: 44px; justify-content: center; border-radius: 12px; }
+    .nav a:hover, .nav a[aria-current='page'] { background: var(--glass); }
+    .t { position: absolute; left: calc(100% + 10px); top: 50%; transform: translate(-4px, -50%); opacity: 0; pointer-events: none; white-space: nowrap; font-size: 11px; transition: opacity 0.25s, transform 0.25s; }
+    .nav a:hover .t, .nav a:focus-visible .t { opacity: 1; transform: translate(0, -50%); }
+
+    /* 明かり：太陽のアイコン。太陽は今の明かりの色でほんのり光る（--pick は clock.ts が作る） */
+    .lb { position: absolute; left: 0; bottom: 24px; }
+    .lb-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--sub); cursor: pointer; transition: color 0.35s, background 0.35s; }
+    .lb-btn .ic { filter: drop-shadow(0 0 4px var(--pick, #cfe4ee)); }
+    .lb:has(.lb-btn:hover, .lb-pop:hover) .lb-btn, .lb.open .lb-btn, .lb:has(.lb-btn:focus-visible, .lb-track:focus-visible) .lb-btn { color: var(--ink); background: var(--glass); }
+    /* 乗せて少しすると帯が出る（押さなくても調整できる）。押してもすぐ出る */
+    .lb-btn { position: relative; }
+    /* 押せる兆し：乗せると太陽が少し回って、光が強くなる */
+    .lb-btn .ic { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.35s; }
+    .lb-btn:hover .ic { transform: rotate(30deg); filter: drop-shadow(0 0 5px var(--pick, #cfe4ee)) drop-shadow(0 0 12px var(--pick, #cfe4ee)); }
+    .lb.open .lb-btn .ic { transform: rotate(45deg); }
+    /* 名前（LIGHT）は出さない（帯のじゃまになるので）。画面読み上げ用の名前は aria-label で持つ */
+    .lb-btn .t { display: none; }
+    .lb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    /* 帯：アイコンを押すと右に出る（もう一度押す・ほかの場所を押す・Esc で閉じる。なぞっているあいだは出たまま）。
+       左のすきまも当たり判定にして、アイコンから帯へカーソルを動かしても消えないように */
+    /* 押すと、帯が太陽から右へすっと引き出される（左から右へ見えてくる） */
+    .lb-pop { position: absolute; left: 100%; top: 50%; padding-left: 8px; opacity: 0; visibility: hidden; transform: translateY(-50%); clip-path: inset(0 100% 0 0);
+      transition: opacity 0.2s, clip-path 0.3s cubic-bezier(0.4, 0, 1, 1), visibility 0s 0.3s; }
+    .lb.open .lb-pop, .lb:has(.drag) .lb-pop { opacity: 1; visibility: visible; clip-path: inset(-30px -40px -30px 0);
+      transition: opacity 0.2s, clip-path 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    /* 乗せたまま約0.4秒で帯が出る（通りすぎただけでは出ない。帯の上にカーソルを動かしても出たまま） */
+    .lb:has(.lb-btn:hover, .lb-pop:hover) .lb-pop { opacity: 1; visibility: visible; clip-path: inset(-30px -40px -30px 0);
+      transition: opacity 0.2s 0.4s, clip-path 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s, visibility 0s 0.4s; }
+    /* 枠や背景の板はなし：光の帯だけが、太陽の横にすっと出る */
+    .lb-pop { padding: 12px 16px 12px 14px; }
+    /* 帯は、ほんのり発光する（今の明かりの色で、まわりがにじむ） */
+    .lb-fill { filter: drop-shadow(0 0 4px var(--pick, #cfe4ee)) drop-shadow(0 0 12px color-mix(in srgb, var(--pick, #cfe4ee) 70%, transparent)); }
+    :global([data-theme='dark']) .lb-fill { filter: brightness(0.95) drop-shadow(0 0 5px var(--pick, #9fe3ee)) drop-shadow(0 0 16px color-mix(in srgb, var(--pick, #9fe3ee) 75%, transparent)); }
+    .lb-line { box-shadow: 0 0 10px color-mix(in srgb, var(--pick, #cfe4ee) 35%, transparent); }
+    .lb-track { width: 160px; }
+  }
+  /* 音のスイッチ：スピーカー。オフのときは × 、オンのときは音の波 */
+  .snd { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--sub); cursor: pointer; transition: color 0.2s, background 0.2s; }
+  .snd .wv { display: none; } .snd.on .wv { display: inline; } .snd.on .mt { display: none; }
+  .snd.on { color: var(--ink); }
+  .snd:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (hover: hover) { .snd:hover { color: var(--ink); background: var(--glass); } }
+  @media (min-width: 861px) {
+    /* パソコン：太陽のすぐ上 */
+    .snd { position: absolute; left: 0; bottom: calc(100% + 6px); }
+  }
+  /* ガラスの板と名前（スマホ・指で触る画面では出さない） */
+  .pill, .plabel { display: none; }
+  @media (min-width: 861px) and (hover: hover) {
+    .nav { position: relative; }
+    .nav a { z-index: 1; }
+    .pill { display: block; position: absolute; left: 0; top: 0; width: 44px; height: 44px; border-radius: 12px; pointer-events: none; opacity: 0; transform-origin: 50% 50%;
+      background: var(--glass); box-shadow: 0 0 0 1px var(--glass-line), 0 6px 16px rgba(40, 70, 110, 0.1); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    .plabel { display: flex; align-items: center; position: absolute; left: calc(100% + 10px); top: 0; height: 44px; pointer-events: none; opacity: 0; white-space: nowrap; font-size: 11px; color: var(--ink); }
+    .plabel > span { display: inline-block; }
+    /* ボタンごとの板と名前は使わない（板と名前は1つずつが動く）。今いるページのうすい板は残す */
+    .nav a:hover, .nav a[aria-current='page'] { background: none; }
+    /* 今いるページの印：ボタンの左に細い光の線（板がほかのボタンへ動いても、ここに残る） */
+    .nav a::before { content: ''; position: absolute; left: -9px; top: 50%; width: 3px; height: 18px; margin-top: -9px; border-radius: 2px; pointer-events: none;
+      background: var(--ink); opacity: 0; transform: scaleY(0.3); transition: opacity 0.2s, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+      box-shadow: 0 0 6px color-mix(in srgb, var(--ink) 45%, transparent); }
+    .nav a[aria-current='page']::before { opacity: 0.7; transform: none; }
+    /* 乗せたボタンには、短くうすい線（「今いる」より弱く。乗せる → 長くなる → 今いる、の同じ並び） */
+    .nav a:hover:not([aria-current='page'])::before { opacity: 0.35; transform: scaleY(0.45); transition-duration: 0.1s, 0.15s; }
+    :global([data-theme='dark']) .nav a::before { background: rgba(170, 232, 244, 0.9); box-shadow: 0 0 8px rgba(150, 225, 240, 0.7); }
+    .nav a .t { display: none; }
+    /* 吸いつくアイコン：離すと、ふわっと戻る */
+    .nav a .ic { transition: translate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.2s; }
+    .nav a:hover .ic { transition: translate 0.08s linear, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.2s; }
+  }
+  /* カーソルをさっと動かしたときも、ついてくるように：乗ったときはすぐ反応し、離れたら素早く消える
+     （前は 0.35秒かけて変わっていたので、速く動かすと、通りすぎたボタンの板や名前が残って遅れて見えた） */
+  @media (min-width: 861px) and (hover: hover) {
+    .nav a, .logo { transition: color 0.18s, text-shadow 0.18s, background 0.18s; }
+    .nav a:hover, .logo:hover { transition-duration: 0.06s; }
+    .t, .logo .t { transition: opacity 0.12s, transform 0.12s; }
+    .nav a:hover .t, .logo:hover .t { transition-duration: 0.08s; }
+    .nav a .ic, .logo .ic { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.2s; }
+    .nav a::after, .logo::after { transition: opacity 0.1s; }
+  }
+  /* 画面は広いけれど、マウスがない（iPad など指で触る）とき：乗せて名前を見ることができないので、アイコンの下に名前を出す */
+  @media (min-width: 861px) and (hover: none) {
+    :global(html) { --rail: 150px; }
+    .nav { gap: 10px; }
+    .nav a { flex-direction: column; gap: 7px; width: 76px; height: auto; padding: 10px 0 8px; border-radius: 14px; }
+    .t { position: static; opacity: 1; transform: none; font-size: 9.5px; letter-spacing: 0.1em; }
+    /* 明かりも、ほかと同じくアイコンの下に名前 */
+    .lb-btn { display: flex; flex-direction: column; gap: 7px; width: 76px; height: auto; padding: 10px 0 8px; border-radius: 14px; }
+    .lb.open .lb-btn .t { opacity: 1; }
+  }
+
+  /* スマホ：下に浮かぶドック。家・行き先5つ・明かりを、アイコンだけで1列に（名前は画面読み上げ用に aria-label で持つ） */
+  @media (max-width: 860px) {
+    /* 左上の家とパンくずはページといっしょに流れる。ドックだけ画面に付いたまま */
+    .hd { position: absolute; inset: 0 0 auto 0; height: 0; }
+    /* 家は下のドックにあるので、左上には出さない */
+    .logo { display: none; }
+    .hd .dock { pointer-events: auto; }
+    .dock {
+      display: flex; flex-direction: row; align-items: center; gap: 4px;
+      position: fixed; left: 50%; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      width: min(420px, 100% - 24px); padding: 6px 8px; border-radius: 20px;
+      background: var(--bar); border: 1px solid var(--bar-line);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 8px 28px rgba(40, 70, 110, 0.12);
+    }
+    .nav { flex: 1; flex-direction: row; justify-content: space-between; }
+    .nav a { display: grid !important; place-items: center; width: 44px; height: 44px; border-radius: 13px; }
+    .nav .t, .lb-btn .t { display: none; }
+    /* いまのページ：うすい板を敷く */
+    .nav a[aria-current='page'] { background: var(--glass); text-shadow: none; }
+    .nav { transition: opacity 0.28s, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    /* 行き先と明かりのあいだに細い仕切り */
+    .lb { position: static; display: flex; align-items: center; padding-left: 6px; margin-left: 2px; border-left: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); transition: border-color 0.3s; }
+    .lb-btn { position: relative; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px; background: none; color: var(--sub); cursor: pointer; transition: color 0.3s; }
+    .lb-btn .ic { filter: drop-shadow(0 0 4px var(--pick, #cfe4ee)) drop-shadow(0 0 8px var(--pick, #cfe4ee)); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    /* 太陽を押すと、行き先が左へ消えて、ドックの中に光のすじが入ってくる（もう一度押すと戻る） */
+    .dock:has(.lb.open) .nav { opacity: 0; transform: translateX(-16px); pointer-events: none; }
+    .lb.open { border-left-color: transparent; }
+    .lb.open .lb-btn { color: var(--ink); }
+    .lb.open .lb-btn .ic { transform: rotate(45deg); }
+    .snd { position: absolute; right: 60px; top: 50%; transform: translateY(-50%); opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; z-index: 1; }
+    .lb.open .snd { opacity: 1; visibility: visible; transition: opacity 0.3s 0.1s; }
+    .lb-pop { position: absolute; left: 18px; right: 110px; top: 0; bottom: 0; display: flex; align-items: center;
+      opacity: 0; visibility: hidden; transform: translateX(24px); transition: opacity 0.3s, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.4s; }
+    .lb.open .lb-pop, .lb:has(.drag) .lb-pop { opacity: 1; visibility: visible; transform: none; transition: opacity 0.3s 0.05s, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .lb-track { height: 44px; }
+    /* パソコンと同じ光のすじ。先がふわっと光る */
+    .lb-fill { filter: drop-shadow(0 0 3px var(--pick, #cfe4ee)) drop-shadow(0 0 10px var(--pick, #cfe4ee)); }
+    .lb-tip { display: block; position: absolute; top: 50%; left: var(--at, 50%); width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, #fff 0, var(--pick, #cfe4ee) 30%, transparent 70%); transition: left 0.12s; }
+    .lb-track.drag .lb-tip { transition: none; }
+  }
+</style>

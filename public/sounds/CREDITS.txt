@@ -1,0 +1,11 @@
+tap.m4a    = drop_004.wav（Kenney「Interface Sounds」）
+hover.m4a  = drop_003.wav（Kenney「Interface Sounds」）
+switch.m4a = switch29.wav（Kenney「UI Audio」）
+book-place.m4a = book_place_2.ogg（Kenney「RPG Audio」）
+book-flip.m4a  = book_flip_1.ogg（Kenney「RPG Audio」）
+book-close.m4a = book_close.ogg（Kenney「RPG Audio」）
+
+作者：Kenney（www.kenney.nl）
+ライセンス：CC0 1.0（パブリックドメイン。クレジットは任意）
+https://creativecommons.org/publicdomain/zero/1.0/
+モノラル・AAC に変換して使用（RPG Audio は OGG をブラウザで WAV に直してから変換）

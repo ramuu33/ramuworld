@@ -1,0 +1,11 @@
+// Cloudflare Workers の設定。書き出したサイト（dist/）を、そのまま静的なファイルとして配る
+// （サーバーの処理はない。睡眠の API を使う日が来たら、ここに Worker の入口を足す。docs/sleep-shortcut.md）
+{
+  "name": "ramuworld",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // 見つからないページは dist/404.html（src/pages/404.astro）を返す
+    "not_found_handling": "404-page"
+  }
+}

@@ -1,0 +1,211 @@
+---
+import Base from '../../layouts/Base.astro';
+import Reveal from '../../components/Reveal.astro';
+import RamuMark from '../../components/RamuMark.astro';
+import { profile as p } from '../../data/profile';
+import { getCollection } from 'astro:content';
+// 経歴の行から、その作品へ：作品のページがあればそこへ。まだ載せていない（下書きの）作品なら、そのリポジトリへ。作品がなければ、行に書いたリンクへ
+const works = new Map((await getCollection('lab')).map((e) => [e.id, e]));
+const dest = (h: { work?: string | null; link?: string | null }) => {
+  const w = h.work ? works.get(h.work) : undefined;
+  if (w && !w.data.draft) return { href: `/portfolio/${w.id}/`, ext: false };
+  const url = w?.data.repo || h.link;
+  return url ? { href: url, ext: true } : null;
+};
+---
+<Base title="PROFILE">
+  <div class="pf wrap">
+    <section class="me">
+      <div class="who"><div class="icon" aria-hidden="true"><span class="hopper"><RamuMark id="mk-profile" class="icon-mk" /></span></div><p class="name">{p.name}</p></div>
+      <p class="intro">{p.intro.map((l, i) => <>{l}{i < p.intro.length - 1 && <br />}</>)}</p>
+      {p.can?.length > 0 && (
+        <div class="can">
+          <ul>{p.can.map((c) => <li>{c}</li>)}</ul>
+        </div>
+      )}
+      {p.tags.length > 0 && <div class="tags">{p.tags.map((t) => <span class="tag">{t}</span>)}</div>}
+      <ul class="links mono">{p.links.map((l) => <li><a href={l.href} rel={l.href.startsWith('http') ? 'noopener' : undefined}>{l.label}</a></li>)}</ul>
+    </section>
+
+    <!-- 左に経歴（5〜6件ぶん、続きはスクロール）、右に学習中と資格 -->
+    <div class="grid" data-reveal>
+      <section class="card" data-glass data-reveal>
+        <h2 class="label">— HISTORY　経歴</h2>
+        <div class="tl" tabindex="0" aria-label="経歴（スクロールで続きを見る）" data-scroll-sound>{p.history.map((h) => {
+          const to = dest(h);
+          const body = <><div class="y mono">{h.y}</div><div class="t">{h.t}{h.r && <span class="res mono">{h.r}</span>}</div></>;
+          return to
+            ? <a class="it go" href={to.href} {...(to.ext ? { target: '_blank', rel: 'noopener' } : { 'data-astro-prefetch': 'hover' })}>{body}<span class="ar" aria-hidden="true">{to.ext ? '↗' : '→'}</span>{to.ext && <span class="sr">（GitHub を新しいタブで開く）</span>}</a>
+            : <div class="it">{body}</div>;
+        })}</div>
+      </section>
+      <div class="col">
+        <section class="card" data-glass data-reveal style="--delay:.1s">
+          <h2 class="label">— LEARNING　学習中</h2>
+          <div class="row" style="margin-top:16px">{p.learning.map((t) => <span class="tag">{t}</span>)}</div>
+        </section>
+        <section class="card" data-glass data-reveal style="--delay:.2s">
+          <h2 class="label">— CERTIFICATIONS　資格</h2>
+          {p.certs.length > 0
+            ? <ul class="certs">{p.certs.map((c) => <li><span>{c.name}</span><span class="mono">{c.date}</span></li>)}</ul>
+            : <p class="empty mono">これから</p>}
+        </section>
+      </div>
+    </div>
+  </div>
+  <Reveal />
+</Base>
+
+<script>
+  // アイコンの ramu の音：出てくる動き（CSS の ramu-intro）に合わせて、ぴょこ・ひゅ・ぴょこ・ひゅ・ぽんっ。
+  // そのあとの「ぴょんぴょん」は、アイコンが画面に見えているあいだだけ鳴らす（スクロールして見えなくなったら静かに）。
+  // アイコンを押すと、ramu がぴょんと跳ねて鳴る。音のスイッチが切れているとき、まだ一度も押されていないときは鳴らない
+  import { sfx } from '../../scripts/sound';
+  let timers: number[] = [];
+  const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
+  const setup = () => {
+    const icon = document.querySelector<HTMLElement>('.who .icon');
+    if (!icon) return;
+    const hopper = icon.querySelector<HTMLElement>('.hopper')!;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // 時刻は ramu-intro（0.3秒待って 3.4秒）と ramu-bounce（4.2秒から、2.6秒ごと）の %から
+      const T = (p: number) => 300 + 3400 * p;
+      later(T(0.17), sfx.peek); later(T(0.42), sfx.hide);
+      later(T(0.57), sfx.peek); later(T(0.69), sfx.hide);
+      later(T(0.8), sfx.appear); later(T(0.93), sfx.land);
+      // ぴょん、ぴょん（ramu-bounce の1回ごとに。跳ぶのは 2%・17%、着地は 12%・27% のところ）
+      let visible = true;
+      new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0.3 }).observe(icon);
+      const bounceSounds = () => {
+        if (!visible) return;
+        later(2600 * 0.02, () => visible && sfx.hop(0)); later(2600 * 0.12, () => visible && sfx.land());
+        later(2600 * 0.17, () => visible && sfx.hop(3)); later(2600 * 0.27, () => visible && sfx.land());
+      };
+      const mk = icon.querySelector('.icon-mk')!;
+      mk.addEventListener('animationstart', (e) => { if ((e as AnimationEvent).animationName.includes('ramu-bounce')) bounceSounds(); });
+      mk.addEventListener('animationiteration', (e) => { if ((e as AnimationEvent).animationName.includes('ramu-bounce')) bounceSounds(); });
+    }
+    // 押すと、ぴょん
+    icon.addEventListener('click', () => {
+      sfx.hop(Math.floor(Math.random() * 4));
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      hopper.animate([
+        { transform: 'none' },
+        { transform: 'translateY(4%) scale(1.06, 0.92)', offset: 0.12 },
+        { transform: 'translateY(-22%) scale(0.95, 1.06)', offset: 0.45 },
+        { transform: 'translateY(2%) scale(1.06, 0.93)', offset: 0.78 },
+        { transform: 'none' },
+      ], { duration: 520, easing: 'ease-out' });
+      setTimeout(sfx.land, 400);
+    });
+  };
+  document.addEventListener('astro:page-load', setup);
+  document.addEventListener('astro:before-swap', () => { timers.forEach(clearTimeout); timers = []; });
+</script>
+
+<style>
+  .pf { display: flex; flex-direction: column; align-items: center; }
+  /* 最初の画面：自己紹介だけを、画面のまん中に */
+  .me { min-height: calc(100svh - var(--header-h)); justify-content: center; padding-bottom: 6vh; }
+  .me { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 640px; }
+  .icon { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, #fff, #d9e2ec); border: 2px solid #fff; box-shadow: 0 8px 22px rgba(60, 90, 130, 0.2); }
+  :global([data-theme='dark']) .icon { background: linear-gradient(135deg, #2c6372, #062130); border-color: rgba(150, 220, 235, 0.3); }
+  /* アイコン：トップと同じ ramu の顔（線だけ）を、丸の中に */
+  /* アイコンは名前と釣り合う大きさに。ramu は丸の中に全身おさめる */
+  .icon { display: grid; place-items: center; color: var(--ink); width: 104px; height: 104px; cursor: pointer; }
+  .hopper { display: grid; place-items: center; width: 100%; height: 100%; transform-origin: 50% 85%; }
+  /* ramu が出てくるとちゅうは、丸のふちの外を隠す（止まったあとは丸の中におさまる） */
+  .icon { overflow: hidden; }
+  .icon :global(.icon-mk) { width: 70%; height: 70%; margin-top: 4%; fill: none; stroke: currentColor; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round;
+    transform-origin: 50% 100%;
+    animation: ramu-intro 3.4s cubic-bezier(0.3, 0.7, 0.3, 1) 0.3s both, ramu-bounce 2.6s ease-in-out 4.2s infinite; }
+  /* ページを開いたとき（カーソルは関係なし）：空っぽの丸 → 下のふちから、ちょっと顔を出して引っこむ → もう一回、ちらっと
+     → ぽんっと飛び出して、ぽよんと止まる */
+  @keyframes ramu-intro {
+    0%   { transform: translateY(120%); }
+    14%  { transform: translateY(120%); }
+    24%  { transform: translateY(58%); }
+    34%  { transform: translateY(58%) rotate(-6deg); }
+    40%  { transform: translateY(58%) rotate(5deg); }
+    46%  { transform: translateY(120%); }
+    56%  { transform: translateY(120%); }
+    61%  { transform: translateY(70%); }
+    67%  { transform: translateY(70%); }
+    71%  { transform: translateY(120%); }
+    78%  { transform: translateY(120%); }
+    87%  { transform: translateY(-12%) scale(0.94, 1.08); }
+    93%  { transform: translateY(0) scale(1.08, 0.92); }
+    97%  { transform: translateY(-2%) scale(0.98, 1.02); }
+    100% { transform: none; }
+  }
+  /* 現れたあとは、ぴょん、ぴょんと2回跳ねて、ひと休み（くり返し）。着地でちょっとつぶれる */
+  @keyframes ramu-bounce {
+    0%, 40%, 100% { transform: none; }
+    6%  { transform: translateY(-10%) scale(0.97, 1.04); }
+    12% { transform: translateY(0) scale(1.05, 0.95); }
+    15% { transform: none; }
+    21% { transform: translateY(-7%) scale(0.98, 1.03); }
+    27% { transform: translateY(0) scale(1.04, 0.96); }
+    30% { transform: none; }
+  }
+  @media (max-width: 900px) { .icon { width: 84px; height: 84px; } }
+  @media (prefers-reduced-motion: reduce) { .icon :global(.icon-mk) { animation: none; } }
+  .name { margin: 0; font: 300 54px/1 'Urbanist', sans-serif; letter-spacing: 0.08em; }
+  .who { display: flex; align-items: center; gap: 18px; }
+  .intro { margin: 18px 0 0; font-size: 15px; line-height: 1.9; text-wrap: balance; }
+  .tags { margin-top: 22px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .can { margin: 12px 0 0; text-align: center; }
+  .can ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .can li { font-size: 14px; line-height: 1.8; }
+  /* リンク：区切りの線や矢印はなし。同じ大きさの、静かなガラスの丸ボタン */
+  .links { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .links a {
+    display: inline-block; min-width: 96px; padding: 9px 18px; border-radius: 999px; text-align: center;
+    font-size: 11px; letter-spacing: 0.16em; color: var(--sub);
+    background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    transition: color 0.25s, border-color 0.25s, transform 0.25s;
+  }
+  .links a:hover { color: var(--ink); border-color: var(--ink); transform: translateY(-2px); }
+  @media (max-width: 520px) { .links { display: grid; grid-template-columns: 1fr 1fr; width: min(300px, 100%); margin-inline: auto; } .links a { display: block; min-width: 0; } }
+  .grid { margin-top: 0; margin-bottom: -40px; width: min(1000px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: stretch; }
+  /* 右の列：左の経歴と同じ高さで終わる。資格のカードがのびて、下をそろえる */
+  .col { display: flex; flex-direction: column; gap: 30px; }
+  .col > .card { flex: 1; display: flex; flex-direction: column; }   /* 2枚とも同じだけのびる */
+  .card { padding: 30px 34px; border-radius: 22px; background: var(--glass); box-shadow: var(--glass-shadow); backdrop-filter: blur(10px) saturate(1.3); -webkit-backdrop-filter: blur(10px) saturate(1.3); }
+  .label { margin: 0; font-weight: 400; }
+  /* 経歴：丸い点はなし。年月の前に短い線だけ。5〜6件ぶんの高さで、続きはカードの中でスクロール */
+  .tl {
+    position: relative; margin-top: 22px; max-height: 420px; overflow-y: auto; overscroll-behavior: auto;  /* 経歴の下まで来たら、そのままページがスクロールする（止めない） */
+    padding-right: 8px; padding-left: 8px; margin-left: -8px; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+    -webkit-mask: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); mask: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+  }
+  .tl:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+  .tl .it { padding: 13px 0; border-bottom: 1px solid var(--line); }
+  .tl .it:first-child { padding-top: 4px; }
+  /* 作品・リポジトリへつながる行：行ぜんたいが押せる。右に矢印（作品のページは →、リポジトリは ↗）。乗せると行がうっすら光り、矢印が進む */
+  .tl a.it { position: relative; display: block; padding-right: 36px; }
+  /* 乗せたときの光は、行より少し広く（区切りの線の長さは、ほかの行とそろえたまま） */
+  .tl a.it::before { content: ''; position: absolute; inset: 2px -8px; border-radius: 10px; background: var(--glass); opacity: 0; transition: opacity 0.2s; z-index: -1; }
+  .tl a.it:hover::before { opacity: 1; }
+  .tl a.it .t { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 25%, transparent); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .tl a.it:hover .t { text-decoration-color: currentColor; }
+  .tl .ar { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 15px; color: var(--sub); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.2s; }
+  .tl a.it:hover .ar { color: var(--ink); transform: translate(3px, -50%); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tl .it:last-child { border-bottom: 0; padding-bottom: 36px; }
+  .tl .y { display: flex; align-items: center; gap: 10px; }
+  .tl .y::before { content: ''; width: 14px; height: 1px; background: var(--sub); opacity: 0.7; }
+  .tl .y { font-size: 12px; letter-spacing: 0.12em; color: var(--sub); }
+  .tl .t { margin-top: 4px; font-size: 16px; letter-spacing: 0.03em; }
+  /* 結果（優秀賞・不合格など）：小さな札 */
+  .res { display: inline-block; margin-left: 10px; vertical-align: 2px; font-size: 11px; letter-spacing: 0.08em; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--sub); }
+  .grp { margin-top: 22px; }
+  .gl { margin: 0 0 8px; font-size: 11px; color: var(--sub); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .certs { list-style: none; margin: 20px 0 0; padding: 0; }
+  .certs li { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .certs li:last-child { border-bottom: 0; }
+  .certs .mono { font-size: 12px; color: var(--sub); }
+  .empty { margin: 18px 0 0; font-size: 12px; letter-spacing: 0.16em; color: var(--sub); }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; max-width: 560px; } .card { padding: 26px; } .tl .t { font-size: 14px; } .name { font-size: 48px; } }
+</style>

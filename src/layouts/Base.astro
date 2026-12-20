@@ -1,0 +1,63 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Water from '../components/Water.astro';
+import { ClientRouter } from 'astro:transitions';
+import { rhythm, MYPACE } from '../scripts/rhythm';
+// 最初の色を先に決めるための、ramu の寝る・起きる時刻（くわしい計算は rhythm.ts と clock.ts）
+const bed = rhythm().bed + MYPACE, wake = rhythm().wake + MYPACE;
+
+interface Props { title?: string; description?: string; }
+const { title, description = 'ramu のポートフォリオ。つくって、まなんで、みつける。' } = Astro.props;
+const fullTitle = title ? `${title} — ramuworld` : 'ramuworld';
+---
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <!-- スマホや Safari の上のバーの色も、部屋の色に合わせる（clock.ts が時間に合わせて書きかえる） -->
+    <meta name="theme-color" id="theme-color" content="#f6f9fc" />
+    <!-- ページを移っても、水紋とヘッダー（時計）はそのまま動かし続ける -->
+    <ClientRouter />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- フォント：Google Fonts は文字を細かく分けて、必要な分だけ読みこむ。太さは使うものだけ -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Urbanist:wght@300;400;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" />
+    <!-- 夜に開いたとき、一瞬白くならないように、最初の色だけ先に決める（くわしい計算は clock.ts） -->
+    <script is:inline define:vars={{ bed, wake }}>
+      (function () {
+        // 時計の時刻 → ramu の時間（起きた＝7時、寝た＝23時に引きのばす）→ 昼と夜の混ぜぐあい
+        var d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+        var q = new URLSearchParams(location.search).get('hour'); if (q !== null) h = parseFloat(q);
+        var ev = function (x) { return (((x - 12) % 24) + 24) % 24 + 12; };
+        var b = ev(bed), e = ev(wake), t = ev(h), body; if (e <= b) e += 24;
+        if (t >= b && t < e) body = (23 + (t - b) / (e - b) * 8) % 24;        // 寝ている：23時→7時
+        else { var ws = t >= e ? e : e - 24, be = t >= e ? b + 24 : b; body = 7 + (t - ws) / (be - ws) * 16; }  // 起きている：7時→23時
+        // この訪問で部屋の明かりを選んでいたら、その色（clock.ts の 'ramu:light'）
+        try { var m = sessionStorage.getItem('ramu:light'); if (m !== null && isFinite(+m)) body = +m; } catch (err) {}
+        var k = body >= 7 && body < 17 ? 0 : body >= 17 && body < 19 ? (body - 17) / 2 : body >= 5 && body < 7 ? 1 - (body - 5) / 2 : 1;
+        k = k * k * (3 - 2 * k);
+        var mix = function (a, c) { return 'rgb(' + a.map(function (x, i) { return Math.round((x + (c[i] - x) * k) * 255); }).join(',') + ')'; };
+        var r = document.documentElement;
+        r.style.setProperty('--wall-top', mix([0.965, 0.978, 0.99], [0.02, 0.075, 0.11]));
+        var tc = document.getElementById('theme-color'); if (tc) tc.setAttribute('content', mix([0.965, 0.978, 0.99], [0.02, 0.075, 0.11]));
+        r.style.setProperty('--wall-bot', mix([0.9, 0.93, 0.96], [0.0, 0.042, 0.07]));
+        if (k > 0.55) r.dataset.theme = 'dark';
+      })();
+    </script>
+  </head>
+  <body>
+    <Water />
+    <Header />
+    <main>
+      <slot />
+    </main>
+    <Footer />
+    <script>import '../scripts/glass';</script>
+  </body>
+</html>

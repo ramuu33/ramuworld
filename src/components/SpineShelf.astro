@@ -1,0 +1,124 @@
+---
+// 背表紙の棚（Figma のデザインどおり）
+//  - 色とりどりの背表紙。太さ ＝ ページ数（thick）、高さ ＝ 本の大きさ（height）
+//  - ところどころ少し傾く。★5 の本には、上に小さな光る点
+//  - カーソルを乗せると、本が少し浮く
+//  - タップすると、本がくるっと回って表紙がこちらを向く。もう1回タップで本のページへ
+// large：SHELF のページ用（大きく、左から並べる）
+import type { CollectionEntry } from 'astro:content';
+import { ym } from '../lib/format';
+interface Props { books: CollectionEntry<'shelf'>[]; small?: boolean; large?: boolean; }
+const { books, small = false, large = false } = Astro.props;
+const tilt = (i: number) => (i % 5 === 3 ? -4 : i % 7 === 5 ? 3 : 0);
+// 背表紙の色が暗いときは、文字を明るく
+const dark = (hex: string) => {
+  const m = hex.replace('#', '').match(/.{2}/g); if (!m) return false;
+  const [r, g, b] = m.map((x) => parseInt(x, 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.45;
+};
+---
+<div class:list={['shelf', { small, large }]}>
+  <div class="row">
+    {books.map((b, i) => {
+      const d = b.data;
+      const info = [d.pages && `${d.pages} P`, d.finished && ym(d.finished)].filter(Boolean).join(' · ');
+      return (
+        <a class:list={['spine', { light: dark(d.spine) }]} href={`/shelf/${b.id}/`} data-tags={d.tags.join('|')} data-sound="book-flip" data-sound-first="book-place"
+          aria-label={`${d.title} — ${d.author}`}
+          style={`--h:${d.height}px;--w:${d.thick}px;--c:${d.spine};--r:${tilt(i)}deg`}>
+          <span class="sf">
+            {d.rating === 5 && <span class="star" aria-hidden="true"></span>}
+            <span class="t">{d.title}</span>
+            <span class="a">{d.author}</span>
+          </span>
+          <span class="cf" aria-hidden="true">
+            {d.cover ? <img src={d.cover} alt="" loading="lazy" /> : <span class="gen"><b>{d.title}</b><small>{d.author}</small></span>}
+          </span>
+          <span class="cap" aria-hidden="true">
+            <b>{d.title}</b><span>{d.author}</span>
+            {(info || d.rating != null) && <small class="mono">{info}{d.rating != null && <em>{'★'.repeat(d.rating)}{'☆'.repeat(5 - d.rating)}</em>}</small>}
+          </span>
+        </a>
+      );
+    })}
+  </div>
+  <div class="board"></div>
+</div>
+<style>
+  .shelf { width: fit-content; max-width: 100%; margin-inline: auto; padding-inline: 28px; }
+  .row { display: flex; align-items: flex-end; justify-content: center; gap: 6px; min-height: 250px; }
+  .spine {
+    position: relative; flex: none;
+    width: calc(var(--w) * 1.4); height: var(--h); background: var(--c); border-radius: 3px 3px 2px 2px;
+    transform: rotate(var(--r)); transform-origin: bottom center;
+    box-shadow: inset -3px 0 6px rgba(0, 0, 0, 0.12), inset 2px 0 0 rgba(255, 255, 255, 0.35), 0 6px 14px rgba(40, 60, 90, 0.16);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14px 0 12px;
+    writing-mode: vertical-rl; text-orientation: mixed; color: #2b3442;
+    transition: transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .spine.light { color: #f4f6f8; }
+  .spine[hidden] { display: none; }
+  .spine:not(.open):hover, .spine:not(.open):focus-visible { transform: rotate(var(--r)) translateY(-12px); z-index: 5; }
+  .t { font-size: 12px; letter-spacing: 0.12em; max-height: 72%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .a { font-size: 10px; letter-spacing: 0.06em; opacity: 0.75; max-height: 24%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .star { position: absolute; top: 8px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #7fd3e6; box-shadow: 0 0 6px #7fd3e6; }
+  /* タップで表紙に：幅が表紙の幅まで広がり、背表紙の面がくるっと回って表紙の面になる */
+  .row { perspective: 1400px; }
+  .sf, .cf { position: absolute; inset: 0; border-radius: inherit; backface-visibility: hidden; transition: transform 0.5s cubic-bezier(0.3, 0.9, 0.3, 1), opacity 0.3s; }
+  .sf { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: inherit; }
+  .cf { writing-mode: horizontal-tb; overflow: hidden; opacity: 0; transform: rotateY(90deg); transform-origin: left center; background: var(--c); }
+  .cf img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .gen { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 14px; text-align: center; }
+  .gen b { font-size: 13px; font-weight: 500; line-height: 1.5; } .gen small { font-size: 10px; opacity: 0.75; }
+  .spine { transition: transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1), width 0.5s cubic-bezier(0.3, 0.9, 0.3, 1); }
+  .spine.open { width: calc(var(--h) * 0.68); transform: translateY(-10px); z-index: 6; box-shadow: 0 18px 30px rgba(30, 50, 80, 0.28); }
+  .spine.open .sf { opacity: 0; transform: rotateY(-90deg); transform-origin: right center; }
+  .spine.open .cf { opacity: 1; transform: none; }
+  /* 表紙の上に、タイトル・著者・★ */
+  .cap {
+    position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translate(-50%, 6px);
+    writing-mode: horizontal-tb; width: max-content; max-width: 240px; text-align: center;
+    display: flex; flex-direction: column; gap: 2px; color: var(--ink);
+    opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+  }
+  .cap b { font-size: 13px; font-weight: 500; } .cap span { font-size: 11px; color: var(--sub); }
+  .cap small { font-size: 10px; letter-spacing: 0.1em; color: var(--sub); } .cap em { font-style: normal; color: var(--accent); margin-left: 8px; }
+  .spine.open .cap { opacity: 1; transform: translate(-50%, 0); }
+  .board { height: 12px; margin-top: 2px; border-radius: 3px; background: linear-gradient(#fff, #e6edf4); box-shadow: 0 10px 22px rgba(60, 90, 130, 0.15); }
+  :global([data-theme='dark']) .spine { filter: brightness(0.82) saturate(0.9); box-shadow: inset -3px 0 6px rgba(0, 0, 0, 0.35), 0 6px 14px rgba(0, 0, 0, 0.45); }
+  :global([data-theme='dark']) .board { background: linear-gradient(rgba(150, 220, 235, 0.3), rgba(8, 40, 52, 0.95)); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5); }
+
+  /* SHELF のページ：大きく、左から。棚板は横いっぱい */
+  .large { width: 100%; padding-inline: 0; }
+  .large .row { justify-content: flex-start; gap: 8px; min-height: 330px; padding-left: 10px; }
+  .large .spine { width: calc(var(--w) * 1.35); height: calc(var(--h) * 1.25); padding: 18px 0 14px; }
+  .large .spine.open { width: calc(var(--h) * 1.25 * 0.68); }
+  .large .t { font-size: 14px; }
+  .large .a { font-size: 10px; }
+
+  .small .row { gap: 4px; min-height: 200px; }
+  .small .spine { width: var(--w); height: calc(var(--h) * 0.8); }
+  .small .spine.open { width: calc(var(--h) * 0.8 * 0.68); }
+  .small .t { font-size: 11px; }
+  @media (max-width: 760px) {
+    .row, .large .row { gap: 3px; min-height: 200px; flex-wrap: wrap; row-gap: 26px; }
+    .spine, .large .spine { width: var(--w); height: calc(var(--h) * 0.8); }
+    .t, .large .t { font-size: 11px; } .a { display: none; }
+    .spine.open, .large .spine.open { width: calc(var(--h) * 0.8 * 0.68); }
+  }
+</style>
+<script>
+  // タップ1回目：表紙を見せる。2回目：本のページへ。ほかをタップ：元にもどす
+  const close = (except?: Element) => document.querySelectorAll('.spine.open').forEach((el) => { if (el !== except) el.classList.remove('open'); });
+  document.addEventListener('click', (e) => {
+    const el = (e.target as Element).closest?.('.spine');
+    if (!el) { close(); return; }
+    if (el.classList.contains('open')) return;   // 2回目はそのままリンクへ
+    e.preventDefault();
+    e.stopPropagation();   // ページ移動（ClientRouter）より先に止める
+    close(el);
+    el.classList.add('open');
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  document.addEventListener('astro:before-swap', () => close());
+</script>

@@ -1,0 +1,34 @@
+---
+// トップページの各セクション（PORTFOLIO / BLOG / SHELF / PROFILE）
+interface Props { giant: string; en: string; ja: string; more?: { href: string; label: string }; anchor?: boolean; }
+const { giant, en, ja, more, anchor } = Astro.props;
+---
+<section class="sec" data-fade-anchor={anchor ? '' : undefined} data-nav={more?.href}>
+  <div class="giant" aria-hidden="true">{giant}</div>
+  <header class="head" data-reveal>
+    <h2>{en}</h2>
+    <p class="ja">{ja}</p>
+    <span class="rule"></span>
+  </header>
+  <div class="body wrap" data-reveal style="--delay:.15s"><slot /></div>
+  {more && <p class="more mono" data-reveal style="--delay:.3s"><a href={more.href}>{more.label}</a></p>}
+</section>
+
+<script>import '../scripts/parallax'; import '../scripts/reveal';</script>
+
+<style>
+  /* セクションとセクションのあいだに、たっぷり余白 */
+  .sec { position: relative; padding: clamp(160px, 18vw, 260px) 0 clamp(80px, 9vw, 140px); overflow-x: clip; overflow-y: visible; }
+  /* 大きな文字は、全部のセクションで同じ大きさ（いちばん長い PORTFOLIO が画面に収まる大きさ） */
+  .giant { left: -2%; top: calc(clamp(160px, 18vw, 260px) - 110px); will-change: transform; font-size: 16.5vw; }
+  .head { position: relative; z-index: 1; text-align: center; }
+  h2 { margin: 0; font: 300 clamp(30px, 8vw, 44px)/1 'Urbanist', sans-serif; letter-spacing: 0.3em; color: var(--sub); }
+  .ja { margin: 14px 0 0; font-size: 13px; letter-spacing: 0.3em; color: var(--sub); }
+  .rule { display: block; width: 40px; height: 1px; margin: 22px auto 0; background: var(--sub); opacity: 0.6; }
+  .body { position: relative; z-index: 1; margin-top: 60px; display: flex; flex-direction: column; align-items: center; }
+  /* 画面に入ったら、下からすべりこむ */
+  [data-reveal] { opacity: 0; transform: translateY(48px); transition: opacity 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0s), transform 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0s); }
+  [data-reveal]:global(.in) { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { [data-reveal] { opacity: 1; transform: none; transition: none; } }
+  .more { position: relative; z-index: 1; text-align: center; margin: 50px 0 0; font-size: 12px; color: var(--ink); }
+</style>

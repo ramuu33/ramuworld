@@ -1,0 +1,88 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import Reveal from '../../components/Reveal.astro';
+import { getCollection } from 'astro:content';
+const real = (await getCollection('photos')).sort((a, b) => (b.data.date?.getTime() ?? 0) - (a.data.date?.getTime() ?? 0));
+// 写真の一覧：一画面に収めて、下にはスクロールしない。写真は横一列に並んで、ゆっくり自動で流れつづける（終わりは最初につながる）。
+// カーソルを乗せる・指でさわると止まる。ホイールや横スワイプで、自分で送ることもできる。写真だけ、文字は載せない
+// いまは仮の色の写真（あとで src/content/photos に書く）
+const shapes = ['4 / 5', '1 / 1', '3 / 2', '3 / 4', '4 / 5', '3 / 2', '1 / 1', '2 / 3', '3 / 2', '4 / 5', '1 / 1', '3 / 4'];
+const tints = [['#cfe0ea', '#f2f6f9', '#b7cfdc'], ['#e6eef3', '#c9dbe5', '#f4f7f9'], ['#d7e4ec', '#eef3f6', '#c2d6e1'], ['#eaf1f5', '#d3e2ea', '#f6f9fb'], ['#dbe8ef', '#f1f5f8', '#bfd4df']];
+---
+<Base title="PHOTOS">
+  <PageHead title="PHOTOS" sub="> found" />
+  <div class="strip" id="strip">
+    <!-- 2周ぶん並べて、つなぎ目なく流す（2周目は読み上げない） -->
+    {[0, 1].map((lap) => real.length
+      ? real.map((p) => <figure class="ph" data-glass aria-hidden={lap ? 'true' : undefined}><img class="img real" src={p.data.image} alt={lap ? '' : p.data.title} loading="lazy" decoding="async" /></figure>)
+      : shapes.map((r, i) => {
+          const [a, b, c] = tints[i % tints.length];
+          return <figure class="ph" data-glass aria-hidden={lap ? 'true' : undefined} style={`--r:${r}`}><div class="img" style={`--a:${a};--b:${b};--c:${c}`}></div></figure>;
+        }))}
+  </div>
+  <Reveal />
+</Base>
+<script>
+  // 自動で流す：1秒に 28px ずつ左へ。半分（1周ぶん）進んだら、見た目を変えずに最初へ戻す
+  // カーソルを乗せているあいだ・指でさわったあと少しのあいだは止まる。「動きを減らす」設定の人には流さない
+  const SPEED = 28;
+  const bind = () => {
+    const strip = document.getElementById('strip');
+    if (!strip || strip.dataset.bound) return;
+    strip.dataset.bound = '1';
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let hover = false, holdUntil = 0, last = performance.now(), pos = 0;
+    // 1周の長さ＝2周目の最初の写真の位置（写真のあいだのすきまも、ぴったり含める）
+    const lap = () => { const k = strip.children, n = k.length / 2; return n ? (k[n] as HTMLElement).offsetLeft - (k[0] as HTMLElement).offsetLeft : 0; };
+    const wrap = () => { const L = lap(); if (L <= 0) return; if (strip.scrollLeft >= L) strip.scrollLeft -= L; else if (strip.scrollLeft < 1) strip.scrollLeft += L; pos = strip.scrollLeft; };
+    strip.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; });
+    strip.addEventListener('pointerleave', () => { hover = false; });
+    strip.addEventListener('pointerdown', () => { holdUntil = performance.now() + 3000; });
+    strip.addEventListener('scroll', () => { if (Math.abs(strip.scrollLeft - pos) > 2) { holdUntil = Math.max(holdUntil, performance.now() + 1500); wrap(); } }, { passive: true });
+    // ホイールを縦に回したら、写真の列を横へ送る（横に回したときは、そのまま）
+    strip.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      strip.scrollLeft += e.deltaY; e.preventDefault();
+    }, { passive: false });
+    const tick = (now: number) => {
+      if (!strip.isConnected) return;                     // ほかのページへ移ったら止める
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (!reduce && !hover && now > holdUntil) { pos += SPEED * dt; strip.scrollLeft = pos; if (pos >= lap()) wrap(); }
+      else pos = strip.scrollLeft;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  bind();
+  document.addEventListener('astro:page-load', bind);
+</script>
+<style>
+  /* 一画面だけ：いちばん下の © は出さず、写真の列が画面の残りの高さにぴったり収まる */
+  :global(body:has(#strip) .ft) { display: none; }
+  .strip {
+    --top: clamp(96px, 12vh, 140px); --bottom: 48px;
+    height: calc(100svh - var(--header-h) - var(--top) - var(--bottom));
+    display: flex; align-items: center; gap: 26px; overflow-x: auto; overflow-y: hidden;
+    padding: 0; scrollbar-width: none; overscroll-behavior-x: contain;
+    /* 右はしはうっすら消えて、まだ続きがあるのがわかる */
+    mask-image: linear-gradient(90deg, transparent, #000 4%, #000 92%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 92%, transparent);
+  }
+  .strip::-webkit-scrollbar { display: none; }
+  /* 写真は、何枚か並んで見える大きさに */
+  .ph { flex: none; height: min(72%, 440px); margin: 0; border-radius: 4px; }
+  @media (max-width: 860px) {
+    .strip { --bottom: calc(130px + env(safe-area-inset-bottom)); gap: 14px; }
+    .ph { height: min(62%, 340px); }
+  }
+  .img {
+    height: 100%; aspect-ratio: var(--r); border-radius: 4px; position: relative; overflow: hidden;
+    background: radial-gradient(120% 90% at 30% 20%, var(--b), transparent 60%), linear-gradient(160deg, var(--a), var(--c));
+    box-shadow: 0 18px 36px rgba(40, 70, 100, 0.12); transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .img.real { width: auto; height: 100%; aspect-ratio: auto; display: block; }
+  .img::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 40px rgba(255, 255, 255, 0.45); }
+  .ph:hover .img { transform: translateY(-5px) scale(1.01); }
+  :global([data-theme='dark']) .img { background: radial-gradient(120% 90% at 30% 20%, rgba(80, 170, 190, 0.35), transparent 60%), linear-gradient(160deg, #0d3442, #061c26); box-shadow: 0 18px 36px rgba(0, 0, 0, 0.5); }
+  :global([data-theme='dark']) .img::after { box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.4); }
+</style>

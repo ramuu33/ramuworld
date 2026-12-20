@@ -1,0 +1,18 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import PostList from '../../components/PostList.astro';
+import TagFilter from '../../components/TagFilter.astro';
+import Reveal from '../../components/Reveal.astro';
+import { getCollection } from 'astro:content';
+const posts = (await getCollection('blog', (e) => !e.data.draft)).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+const tags = [...new Set(posts.flatMap((p) => p.data.tags))];
+---
+<Base title="BLOG">
+  <PageHead title="BLOG" sub="> posts" />
+  <div class="wrap" data-reveal>
+    <TagFilter tags={tags} target="#posts" />
+    <div id="posts"><PostList posts={posts} /></div>
+  </div>
+  <Reveal />
+</Base>

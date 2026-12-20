@@ -1,0 +1,9 @@
+---
+// すべりこむ動き（data-reveal）を、どのページでも使えるようにする
+---
+<script>import '../scripts/reveal';</script>
+<style is:global>
+  [data-reveal] { opacity: 0; transform: translateY(40px); transition: opacity 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0s), transform 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0s); }
+  [data-reveal].in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { [data-reveal] { opacity: 1; transform: none; transition: none; } }
+</style>

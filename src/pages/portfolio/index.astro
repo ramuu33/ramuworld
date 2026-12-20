@@ -1,0 +1,83 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { getCollection } from 'astro:content';
+
+// 並び順：作り終えた順（新しいものが先）。終えた日（finished）がなければ、始めた日（date）で
+const end = (e: { data: { date: Date; finished?: Date } }) => (e.data.finished ?? e.data.date).getTime();
+const projects = (await getCollection('lab', (e) => !e.data.draft)).sort((a, b) => end(b) - end(a));
+---
+<Base title="PORTFOLIO">
+  <PageHead title="PORTFOLIO" />
+
+  <!-- 作品の一覧（作った順。新しいものが先）。就活の書類から来る人が、短い時間で「何を作って、自分は何をしたか」を拾えるように。
+       押すと作品のページへ（画像の右下の ↗ が、押せるしるし） -->
+  <ul class="grid">
+    {projects.map((p) => {
+      const d = p.data;
+      return (
+        <li>
+          <a class="card" href={`/portfolio/${p.id}/`} data-hover-sound>
+            <div class="shot" data-glass>{d.image ? <img src={d.image} alt={`${d.title} の画面`} loading="lazy" decoding="async" class={d.imageFit} style={d.imageFit === 'contain' ? 'object-fit:contain;object-position:center' : 'object-fit:cover;object-position:top center'} /> : <span class="mono">{d.title}</span>}
+              <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></span></div>
+            <p class="kind mono">{d.kind}{d.event && <span class="ev"> — {d.event}</span>}</p>
+            <h2>{d.title}</h2>
+            <p class="sum">{d.summary}</p>
+            <div class="foot">
+              <ul class="tags">{d.roles.map((t) => <li>{t}</li>)}{d.result && <li class="res">{d.result}</li>}</ul>
+              {d.stack.length > 0 && <ul class="stack mono">{d.stack.map((t) => <li>{t}</li>)}</ul>}
+            </div>
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+</Base>
+
+<style>
+  .grid { list-style: none; margin: 0 auto; padding: 0 var(--gutter) 40px; width: min(1180px, 100%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px 32px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .grid { grid-template-columns: minmax(0, 1fr); gap: 36px; } }
+
+  .grid > li { min-width: 0; }
+  .card { display: flex; flex-direction: column; height: 100%; }
+  /* 画像（まだ仮）：作品の名前をうっすら置いた、ガラスの板 */
+  .shot { aspect-ratio: 16 / 9; border-radius: 14px; display: grid; place-items: center; overflow: hidden;
+    background: linear-gradient(135deg, rgba(220, 232, 240, 0.45), rgba(243, 248, 251, 0.2) 50%, rgba(213, 230, 238, 0.45));
+    border: 1px solid var(--glass-line); transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s; }
+  /* 画像は枠にぴったり貼る（画像の大きさで枠がのびないように） */
+  .shot { position: relative; }
+  .shot img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .shot img.cover { object-fit: cover; object-position: top center; }
+  .shot img.contain { object-fit: contain; background: rgba(0, 0, 0, 0.25); }
+  .shot > span.mono { font-size: 13px; letter-spacing: 0.14em; color: var(--sub); opacity: 0.7; }
+  :global([data-theme='dark']) .shot { background: linear-gradient(135deg, rgba(60, 150, 170, 0.12), rgba(8, 40, 55, 0.2) 50%, rgba(50, 130, 150, 0.12)); }
+  .card:hover .shot { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(20, 50, 80, 0.15); }
+
+  .kind { margin: 16px 0 0; font-size: 11px; letter-spacing: 0.1em; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev { color: var(--sub); }
+  h2 { margin: 8px 0 0; font: 500 21px/1.3 var(--font-sans); letter-spacing: 0.02em; color: var(--ink); }
+  /* ひとことは2行まで（長いものは「…」） */
+  .sum { margin: 8px 0 0; font-size: 14px; line-height: 1.7; color: var(--sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  /* 自分がしたこと（札）と賞。カードの下にそろえる */
+  /* 札は2段：役割（濃い色の枠）と、使った技術（小さく、うすい色） */
+  /* 札は、ひとことのすぐ下に（下にそろえると、技術の札がない作品だけ役割の札が下がってずれるので）。ひとことは2行分の高さをとって、横の作品と札の高さをそろえる */
+  .foot { padding-top: 14px; }
+  .sum { min-height: calc(1.7em * 2); }
+  .tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .stack { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--sub); letter-spacing: 0.02em; }
+  .tags li { padding: 2px 9px; border-radius: 6px; font-size: 12px; line-height: 1.6; color: var(--ink); border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+  .tags .res { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+  /* 押せるしるし：画像の右下に、ガラスの丸い ↗（いつも見える。スマホでも）。乗せると濃くなって、矢印が右上へ */
+  .go { position: absolute; right: 12px; bottom: 12px; z-index: 4; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ink);
+    background: var(--wall-top);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent), 0 6px 18px rgba(10, 30, 60, 0.3); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.2s, color 0.2s; }
+  .go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .card:hover .go { transform: scale(1.1); background: var(--ink); color: var(--wall-top); }
+  .card:hover .go svg { transform: translate(1.5px, -1.5px); }
+  /* 乗せたとき：画像が少し浮いて、少し寄る。作品名に下線 */
+  .shot img { transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .card:hover .shot img { transform: scale(1.03); }
+  .card:hover h2 { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 16px; }
+</style>

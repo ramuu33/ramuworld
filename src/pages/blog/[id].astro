@@ -1,0 +1,38 @@
+---
+import Base from '../../layouts/Base.astro';
+import BackLink from '../../components/BackLink.astro';
+import Reveal from '../../components/Reveal.astro';
+import { getCollection, render } from 'astro:content';
+import { ymd } from '../../lib/format';
+export async function getStaticPaths() {
+  const posts = await getCollection('blog', (e) => !e.data.draft);
+  return posts.map((p) => ({ params: { id: p.id }, props: { post: p } }));
+}
+const { post } = Astro.props;
+const { Content } = await render(post);
+---
+<Base title={post.data.title}>
+  <article class="post">
+    <header data-reveal>
+      <BackLink href="/blog/" label="blog" />
+      <p class="crumb mono">{ymd(post.data.date)}</p>
+      <h1>{post.data.title}</h1>
+      <div class="tags">{post.data.tags.map((t) => <span class="tag">{t}</span>)}</div>
+    </header>
+    <div class="body" data-reveal style="--delay:.15s"><Content /></div>
+  </article>
+  <Reveal />
+</Base>
+<style>
+  .post { width: min(720px, 100% - var(--gutter) * 2); margin: 0 auto; padding: 120px 0 40px; }
+  header { text-align: center; }
+  .crumb { margin: 0; font-size: 12px; color: var(--sub); }
+  .crumb a:hover { color: var(--ink); }
+  h1 { margin: 22px 0 0; font: 400 clamp(26px, 3.4vw, 38px) / 1.5 var(--font-sans); letter-spacing: 0.04em; }
+  .tags { margin-top: 20px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .body { margin-top: 72px; font-size: 16px; line-height: 2.1; letter-spacing: 0.03em; }
+  .body :global(h2) { margin: 2.6em 0 0.8em; font-size: 20px; font-weight: 500; }
+  .body :global(p) { margin: 0 0 1.4em; }
+  .body :global(a) { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .body :global(code) { font-family: var(--font-mono); font-size: 0.9em; padding: 2px 6px; border-radius: 4px; background: var(--glass); }
+</style>
