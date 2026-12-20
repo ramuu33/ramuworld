@@ -3,6 +3,10 @@
 {
   "name": "ramuworld",
   "compatibility_date": "2026-12-01",
+  // 独自ドメインに移るまでは workers.dev で配る
+  "workers_dev": true,
+  // PR ごとのプレビュー URL を作る（URL を知っていれば誰でも見られる）
+  "preview_urls": true,
   "assets": {
     "directory": "./dist",
     // 見つからないページは dist/404.html（src/pages/404.astro）を返す
