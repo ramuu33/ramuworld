@@ -2,7 +2,6 @@
 import Base from '../layouts/Base.astro';
 import RamuMark from '../components/RamuMark.astro';
 import { getCollection } from 'astro:content';
-import Prism from '../components/Prism.astro';
 // spike/top-prism：最新の3件の代わりに、行き先を出す（ramu ls）。中身が 0 件のところは出さない
 const count = async (name: 'lab' | 'blog' | 'shelf' | 'photos') => (await getCollection(name, (e: any) => !e.data.draft)).length;
 const ls = [
@@ -15,7 +14,6 @@ const ls = [
 <Base>
   <!-- トップページ：一画面で完結する「部屋」。まんなかに差しこむ光（背景の water.ts、data-spot）に、名前と一言を重ねる -->
   <section class="hero" data-spot>
-    <Prism />
     <!-- 初めてトップを開いたとき（登場の動きがあるとき）は、まだ光を差さない。入力が全部終わってから差しこむ。
          背景の光は、ページのはじめから「光のしるし（data-spot）」を見るので、描かれる前に外しておく -->
     <script is:inline>
@@ -204,6 +202,9 @@ const ls = [
   .log li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
   .log a { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 2ch; align-items: baseline; color: var(--sub); }
   .log .kd { color: var(--accent); }
+  /* 行き先の名前は、いつも点線の下線（スマホにはカーソルがないので、押せることを先に見せる）。乗せると実線に */
+  .log .kd { text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .log a:hover .kd, .log a:focus-visible .kd { text-decoration-style: solid; }
   .log .tt { color: var(--ink); }
   /* ターミナルのリンクのように：乗せると下線が出るだけ */
   .log a:hover .tt, .log a:focus-visible .tt { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
