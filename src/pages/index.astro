@@ -2,17 +2,20 @@
 import Base from '../layouts/Base.astro';
 import RamuMark from '../components/RamuMark.astro';
 import { getCollection } from 'astro:content';
-import { ym } from '../lib/format';
-// 最新の記録を3件：作品（作り終えた日）・記事・よんだ本・写真をまぜて、新しい順。日付は月まで（作品の終わりの日は、並び順用に月末にしているものがあるので）
-const lab = (await getCollection('lab', (e) => !e.data.draft)).map((e) => ({ d: e.data.finished ?? e.data.date, kind: 'portfolio', title: e.data.title, href: `/portfolio/${e.id}/` }));
-const blog = (await getCollection('blog', (e) => !e.data.draft)).map((e) => ({ d: e.data.date, kind: 'blog', title: e.data.title, href: `/blog/${e.id}/` }));
-const shelf = (await getCollection('shelf', (e) => e.data.status === 'read' && !!e.data.finished)).map((e) => ({ d: e.data.finished!, kind: 'shelf', title: e.data.title, href: `/shelf/${e.id}/` }));
-const photos = (await getCollection('photos', (e) => !!e.data.date)).map((e) => ({ d: e.data.date!, kind: 'photos', title: e.data.title, href: '/photos/' }));
-const latest = [...lab, ...blog, ...shelf, ...photos].sort((a, b) => b.d.getTime() - a.d.getTime()).slice(0, 3);
+import Prism from '../components/Prism.astro';
+// spike/top-prism：最新の3件の代わりに、行き先を出す（ramu ls）。中身が 0 件のところは出さない
+const count = async (name: 'lab' | 'blog' | 'shelf' | 'photos') => (await getCollection(name, (e: any) => !e.data.draft)).length;
+const ls = [
+  { name: 'works/', desc: '作ったもの', n: await count('lab'), href: '/portfolio/' },
+  { name: 'writing/', desc: '書いたもの', n: await count('blog'), href: '/blog/' },
+  { name: 'profile/', desc: 'わたし・連絡先', n: -1, href: '/profile/' },
+  { name: 'shelf/', desc: '読んだ本', n: await count('shelf'), href: '/shelf/' },
+].filter((d) => d.n !== 0);
 ---
 <Base>
   <!-- トップページ：一画面で完結する「部屋」。まんなかに差しこむ光（背景の water.ts、data-spot）に、名前と一言を重ねる -->
   <section class="hero" data-spot>
+    <Prism />
     <!-- 初めてトップを開いたとき（登場の動きがあるとき）は、まだ光を差さない。入力が全部終わってから差しこむ。
          背景の光は、ページのはじめから「光のしるし（data-spot）」を見るので、描かれる前に外しておく -->
     <script is:inline>
@@ -27,14 +30,12 @@ const latest = [...lab, ...blog, ...shelf, ...photos].sort((a, b) => b.d.getTime
       <!-- 名前の下はターミナル：一言を打ったあと、ramu が自分でコマンドを打って、最新の記録が出力される。
            行の頭は1行目（一言）にそろえる。2行目からは、名前の位置を動かさないように下へ重ねる -->
       <div class="sub mono">
-        <p class="ln" aria-label="> welcome to ramu's world"><span class="tx" aria-hidden="true">&gt; welcome to ramu's world</span><span class="rest" aria-hidden="true"></span></p>
+        <p class="ln" aria-label="ramu のポートフォリオです"><span class="tx" aria-hidden="true">&gt; ramu のポートフォリオです</span><span class="rest" aria-hidden="true"></span></p>
         <div class="more">
-          <p class="ln cmd" aria-hidden="true"><span class="tx">&gt; ramu log --latest</span></p>
-          {latest.length > 0 && (
-            <ul class="log" aria-label="最新の記録">
-              {latest.map((l) => <li><a href={l.href} data-astro-prefetch="hover" data-hover-sound><span class="dt">{ym(l.d)}</span><span class="kd">{l.kind}</span><span class="tt">{l.title}</span></a></li>)}
-            </ul>
-          )}
+          <p class="ln cmd" aria-hidden="true"><span class="tx">&gt; ramu ls</span></p>
+          <ul class="log" aria-label="行き先">
+            {ls.map((d) => <li><a href={d.href} data-astro-prefetch="hover" data-hover-sound><span class="kd">{d.name}</span><span class="tt">{d.desc}</span><span class="dt">{d.n > 0 ? d.n : ''}</span></a></li>)}
+          </ul>
           <p class="ln end" aria-hidden="true"><span class="tx">&gt; </span><span class="caret"></span></p>
         </div>
       </div>
@@ -182,7 +183,7 @@ const latest = [...lab, ...blog, ...shelf, ...photos].sort((a, b) => b.d.getTime
 
   .hero { position: relative; min-height: calc(100svh - var(--header-h)); }
   /* 光は画面のまんなか（左の列ではなく、画面ぜんたいの中心）にあるので、文字も画面の中心にそろえる */
-  .center { position: fixed; left: 50%; top: 47%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+  .center { z-index: 1; position: fixed; left: 50%; top: 47%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
   h1 { margin: 0; font: 600 clamp(40px, 6.4vw, 88px) / 1 'Urbanist', sans-serif; letter-spacing: 0.06em; color: var(--ink); white-space: nowrap; }
   .sub { margin: 30px 0 0; padding-left: 0.08em; font-size: 14px; font-weight: 500; letter-spacing: 0.12em; color: var(--ink); }
   @media (max-width: 860px) { .sub { margin-top: 22px; font-size: 12px; letter-spacing: 0.06em; white-space: nowrap; } }
